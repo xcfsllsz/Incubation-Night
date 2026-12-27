@@ -1,0 +1,108 @@
+INCUBATION    近景物件音效 Assets/Resources/Objects
+
+来源与授权
+Freesound 的数字编号对应作者发布的 CC0 1.0 录音。使用公开的 HQ MP3 预听文件，列出作品页、文件地址与下载文件的 SHA-256。
+PDSounds 录音由作者置于公有领域，使用 Wikimedia Commons 托管的 Ogg 版。作品页的许可栏可查阅原声明。
+原项目 GameSoundEffects800 音效使用 CC0。作者与源文件亦见 Inventory.tsv 及 GameSoundEffects800/LICENSES.txt。
+CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/
+
+638922    Hiss sound with crackles (frying eggs).wav    MFJ0    http://creativecommons.org/publicdomain/zero/1.0/
+https://freesound.org/people/MFJ0/sounds/638922/
+https://cdn.freesound.org/previews/638/638922_13178666-hq.mp3
+ec50b52b0f46ecfbab089fddb522e1e1e109eb1e404c7566b51708cb6a120742
+
+oil    Sauteing leeks.ogg    hugh    PDSounds Public Domain
+https://commons.wikimedia.org/wiki/File:Sauteing_leeks.ogg
+https://upload.wikimedia.org/wikipedia/commons/2/2c/Sauteing_leeks.ogg
+d6adf3c0c4e9913073fdb945f956c5c8506fba3f170fe0ea45f29b1eb70b0638
+
+foley-pan    Foley/pan.wav    rubberduck    CC0
+Inventory.tsv / Audio\GameSoundEffects800\20_tools_household\pot_02_48kHz_16bit_0.59s_01_s48.wav
+6c34bb91cc583284a3080120c1122fe98d4a1440c0e8b064e250d5d964b8006f
+
+cutlery    Cutlery on table.ogg    thore    PDSounds Public Domain
+https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg
+https://upload.wikimedia.org/wikipedia/commons/8/87/Cutlery_on_table.ogg
+3cc89fb02a39c7aacb0f5384afdc16d9ffe5d8c571211bdc37f2f3b023981836
+
+foley-dish    Foley/dish.wav    rubberduck    CC0
+Inventory.tsv / Audio\GameSoundEffects800\20_tools_household\dishes_04_48kHz_16bit_0.61s_01_s48.wav
+431bd2b50152e01ccf304df3c0cad7bbe5f9cdd49378dbd136d4afbdb77584b6
+
+foley-plate    Foley/plate.wav    Kenney    CC0
+Inventory.tsv / Audio\GameSoundEffects800\20_tools_household\impact_plate_light_48kHz_16bit_0.54s_01_s12.wav
+40c2c93c75e61edd96447ce691a7e53b24b2d4e63bcd5f21bbed2a989d114ae3
+
+tin    Putting down thin metal object.ogg    stephan    PDSounds Public Domain
+https://commons.wikimedia.org/wiki/File:Putting_down_thin_metal_object.ogg
+https://upload.wikimedia.org/wikipedia/commons/7/74/Putting_down_thin_metal_object.ogg
+619f4c2dab5a30dadc5c4a7b706e5be68c94d28abb9072531a8bd9562a0d8a16
+
+oven    Metal rotary knob.ogg    stephan    PDSounds Public Domain
+https://commons.wikimedia.org/wiki/File:Metal_rotary_knob.ogg
+https://upload.wikimedia.org/wikipedia/commons/2/2e/Metal_rotary_knob.ogg
+c9f4a7a5b6fd5062b9b7f13afc14815b3d12063a3b4e91c6699d1170208d39ca
+
+drawer    Wooden desk drawer.ogg    hugh    PDSounds Public Domain
+https://commons.wikimedia.org/wiki/File:Wooden_desk_drawer.ogg
+https://upload.wikimedia.org/wikipedia/commons/6/67/Wooden_desk_drawer.ogg
+c17b063f53cab3e3ea5cb6a98d1a4729cba193bf431a251789e32c58e2531c1b
+
+573717    Front Locks and Knob.wav    MWsfx    http://creativecommons.org/publicdomain/zero/1.0/
+https://freesound.org/people/MWsfx/sounds/573717/
+https://cdn.freesound.org/previews/573/573717_12956274-hq.mp3
+91f397563cccbfce3bd384fd5e391c605c1a1def0cf23ff7977dd9ac90178dd4
+
+758567    Electronic door locking    SamsterBirdies    http://creativecommons.org/publicdomain/zero/1.0/
+https://freesound.org/people/SamsterBirdies/sounds/758567/
+https://cdn.freesound.org/previews/758/758567_5487341-hq.mp3
+e5ebe5fc1afaba6315916bf1272197e2bfa1e9a904a337d1170e63a100b59506
+
+725660    3 knocks on a wood door    bakejt    http://creativecommons.org/publicdomain/zero/1.0/
+https://freesound.org/people/bakejt/sounds/725660/
+https://cdn.freesound.org/previews/725/725660_8532978-hq.mp3
+226688c4c1021d5d1a78330b953f9b70bb9a3d6c758530f35fc31bce5992ed2e
+
+237937    Knock on door    jankooiker    http://creativecommons.org/publicdomain/zero/1.0/
+https://freesound.org/people/jankooiker/sounds/237937/
+https://cdn.freesound.org/previews/237/237937_1203876-hq.mp3
+c7db25d38af04a635f116bf7b608374002b20c0956048daa56d133882da51e42
+
+book    Book paper pages assorted.ogg    stephan    PDSounds Public Domain
+https://commons.wikimedia.org/wiki/File:Book_paper_pages_assorted.ogg
+https://upload.wikimedia.org/wikipedia/commons/7/79/Book_paper_pages_assorted.ogg
+7725928b65296676cff33f2d2c6f1489e810acf27c1a48a9c452263c26fd2a08
+
+加工和成品校验
+按动作节奏节选原录音并混为 48 kHz、16 位单声道 PCM WAV。处理含高低频滤波、音量调整、淡入淡出与瞬态峰值限制。
+煎蛋混合了煎蛋录音与炒菜锅声。餐具混合瓷器落桌、餐具碰撞声，减弱 3.7 kHz 附近的尖响。金属盖加入一次旋钮声的低频敲击。
+敲墙声只保留每条素材的第一下，尾部淡出 45 毫秒。两次按键各播放一次，隔墙的应答另行触发。
+同一动作的多条声音取自不同录音或不同时间段。下列“+”表示分层叠加，时间以解码后的原文件起点为零，单位为秒。
+峰值与活跃段均方根值使用 dBFS。均方根值只统计能量不低于最强 40 毫秒块的 0.9% 的完整块。SHA-256 对应 Unity 导入前的 WAV。
+成品	时长	峰值	活跃段 RMS	SHA-256	原录音及裁剪区间
+spritz.wav	5.800	-2.3	-26.3	44684b82ceeed482d5be2c26f7007d88ff3cf0a252fb42c93ea3f8c1819cc2e5	638922 0.035–5.835 + oil 0.455–6.255
+pan.wav	0.476	-5.1	-19.0	a9ff0266f565943201d220d18e86c9c34b20f69ac5c36ccceaf1fc871e12e33c	foley-pan 0.105–0.581
+dish.wav	1.099	-3.0	-21.9	8b2e70671e797a071924ac6425e7f7c046801dfb80777145daa846114bb75394	cutlery 0.282–1.381 + foley-dish 0.031–0.570
+dish2.wav	0.834	-4.1	-21.9	c226f39306b37910f5e52ab18018e8fb6e292c168269e6b7682095c8dca2e1bf	cutlery 2.760–3.594 + foley-dish 0.041–0.540
+plate.wav	0.456	-2.7	-21.2	9e8017a94bb949695e0ded649d1c5336b533b8648ea2a849725bd01ab0464f0c	foley-dish 0.064–0.520 + foley-plate 0.000–0.210
+plate2.wav	0.706	-2.9	-21.1	faddaf313028a7e2bfa9bb89fb526b5e9720aa05acfeedbb6edcb654987420da	cutlery 1.804–2.464 + foley-plate 0.000–0.209 + foley-dish 0.109–0.550
+lid.wav	0.810	-3.0	-20.8	8730135bb00ec717ddad3b40cfa933629b7811a5b9463acab07069db216050c4	tin 0.000–0.810 + oven 0.272–0.641
+slide.wav	1.206	-2.3	-19.2	b2f026798f693bc8dad8800be67cd65ca21d0bba89356b7925ba566489ed9f56	drawer 2.048–3.254
+slide2.wav	0.881	-3.7	-19.5	40a0308eceb48e32b6c39b7c0818006acfce2225c67cf20b6c44d3c3eb7c2587	drawer 4.744–5.625
+lock.wav	0.738	-2.3	-21.1	9aa07f0e9adc776ba34d1fa564f213afbdbe0a815ca48de5e262db4e27d86a4f	573717 1.168–1.906
+lock2.wav	0.610	-2.3	-22.0	51530432382263b523f545e89241634414b940bc858206bf34a54ea246fbae21	573717 0.170–0.780
+lock3.wav	0.462	-2.3	-20.3	5c1cdad1da16055f58f691a6cf1b70e829e4f0ef3fb7425e181321d745772c49	573717 2.058–2.520
+buzz.wav	2.074	-2.3	-23.1	e96ec096be66780c6334ae6ddfa130819c5d825cd232994df5b951ef98d2d0f7	758567 0.016–2.090
+knock.wav	0.266	-3.1	-14.1	b4e1978fdec5a6bcf309f89b80e4a2ebc7a3e7e0de2768feffed8e7b9bc19eb2	725660 0.086–0.352
+knock2.wav	0.230	-3.1	-17.7	76a4ba2effd3be78d75ab6cba69c8350765779d586fc71bb4e1aa594dd7c933d	237937 0.015–0.245
+button.wav	0.228	-4.7	-23.0	ddc31ee2fae137b1cafbe0ea7a500b801b45db5b274fbe3706745a79764ef0bc	oven 7.612–7.840
+button2.wav	0.452	-4.4	-23.0	6fb9b97f13b903e8e39cd9da8ca7d08356888287954424e1b5bda4e7b719eb53	oven 10.876–11.328
+switch.wav	0.626	-2.3	-22.4	64d678b542d112951d7d2c3ebe62c67f476d253f7546750fd223d23f6d116490	oven 4.361–4.987
+switch2.wav	0.692	-2.5	-22.1	2479ad57b9fc2d64cb0343662f013b206b27ef00a20d8b1ac95f43d4f8c67c42	oven 2.765–3.457
+paper.wav	0.834	-2.3	-24.0	aa0ecf13b76aa121fa87fb6166aaad121f40f49c1d2c936fbc6422c1e1891e0d	book 25.636–26.470
+paper2.wav	0.687	-2.3	-22.6	723298c8809b15a6164851c7be40a5aec16e6c05bb3bb2179f7082cc97248105	book 17.684–18.371
+paper3.wav	1.177	-2.3	-23.1	5e8b1531b53f72219128d9d5f618cefe3ad6a4538107e0dcfa8b17ae6db069f7	book 22.903–24.080
+paper4.wav	0.984	-2.3	-22.8	4504ce7d6215fb57890fe9c2a49b4fb8599dafe71c283e9534baf1290e500564	book 6.935–7.919
+tear.wav	1.132	-3.5	-22.0	72a0ce51034b426c178270f7d5cf3f7e7e5160fbafb499f37d1ca562e47cf9d8	book 67.646–68.778
+tear2.wav	1.534	-3.4	-22.0	4dcec11fb797e8fc2a899541d0069aa8e02e945418c1ce85fd5a9b4a2b4875c6	book 70.356–71.890
+tear3.wav	1.028	-6.8	-22.0	9b70f491a6011a127e6da3d362dc815b0737452608433c3116e3c28d27b998a7	book 72.701–73.729

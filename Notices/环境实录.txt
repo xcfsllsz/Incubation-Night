@@ -1,0 +1,87 @@
+《潜伏期》环境与呼吸录音
+
+七份源录音均来自 Freesound。下列署名、原作和许可链接随游戏保留。
+呼吸的两条改编音效使用 ceberation 的作品，依据 CC BY 3.0 Unported 进行署名。
+https://creativecommons.org/licenses/by/3.0/
+其余六份录音由各自的发布者按 CC0 1.0 公开。
+https://creativecommons.org/publicdomain/zero/1.0/
+
+源录音
+每条依次列出作品名、作者、许可、原作页面、取用版本和该版本的 SHA-256。
+
+Heavy Breathing.wav  /  ceberation  /  CC BY 3.0 Unported
+https://freesound.org/people/ceberation/sounds/235519/
+https://raw.githubusercontent.com/mayerwin/halloween-soundboard/main/src/sounds/sfx/heartbeat-breath/heavy-breathing.mp3
+4c62d0d21ee50c8887896a59b3beb7ffc069cff4d3dfbed7c47a9aaba2a3b2a7
+取自 mayerwin 的 Halloween Soundboard 项目。游戏使用经过重新剪辑的呼吸声和其中的一口吸气。
+
+city-rain.mp3  /  ragamuffin  /  CC0 1.0
+https://freesound.org/people/ragamuffin/sounds/195774/
+https://cdn.freesound.org/previews/195/195774_167260-hq.mp3
+ffe72fc729fabfbf2683582a9090d492986fe6625df8edcf70c0864bf8aaca12
+深夜在丹佛街边录制。游戏取开头一分多钟，避开后半段的警笛。
+
+Rain_Hitting_Window_9  /  SignatureSoundsOrg  /  CC0 1.0
+https://freesound.org/people/SignatureSoundsOrg/sounds/869851/
+https://cdn.freesound.org/previews/869/869851_19205925-hq.mp3
+a1cd9ab130cfe217da622640bf66bc7148fd2054bade8027fe5bf9f9de1e8a16
+窗上的近处雨点。
+
+rain against window 2  /  bastipictures  /  CC0 1.0
+https://freesound.org/people/bastipictures/sounds/243781/
+https://cdn.freesound.org/previews/243/243781_997601-hq.mp3
+e75938ab97541cf681fd3bf27acf5de4215c6b22eea88b1d03050eb1e8d28e71
+用 Zoom H1 在小窗旁录制的密集雨滴。
+
+Wind blowing in a field in Texas, USA  /  felix.blume  /  CC0 1.0
+https://freesound.org/people/felix.blume/sounds/217506/
+https://cdn.freesound.org/previews/217/217506_1661766-hq.mp3
+dace89ad0d1e15b2bf5527a0fe8f0cbcf6a2dd18f6ee7b27c70fd3cadb2e49d7
+2013 年在美国德州 Dumas 附近录制的阵风。
+
+Apartment Room Tone.wav  /  cMilan  /  CC0 1.0
+https://freesound.org/people/cMilan/sounds/426767/
+https://raw.githubusercontent.com/Barty-Bart/motion-graphics/main/skills/sound-effects/sfx/ambience/fs-426767-apartment-room-tone-wav.ogg
+ef77f82b969af2ce90cfdda45536a50e228fc2699e2894e97a59939a325c14e4
+城市公寓室内底噪。使用 Barty-Bart 的 motion-graphics 项目裁剪、调整响度并转为 Ogg 的版本。
+
+S24-30 Human heartbeat; fast.wav  /  craigsmith  /  CC0 1.0
+https://freesound.org/people/craigsmith/sounds/675720/
+https://cdn.freesound.org/previews/675/675720_2524442-hq.mp3
+77f69e17a0920626b1dbef3bf9bd0eef5924d21a26b814d062e8d24a621a249f
+老电影音效档案中的急促心跳。USC Cinema 转录到磁带，由 craigsmith 数字化保存。
+
+游戏成品
+位置为 Assets/Resources/Air。全部为 32 kHz、16 位 PCM WAV，已调整响度。每条末尾为成品 SHA-256。
+
+rain_window.wav  /  51.600 秒  /  立体声
+病房和住宅的窗雨。取 195774 的 18 至 75 秒，削减高低频，轻叠 869851 和 243781 的窗面雨点。交叉淡化 5.4 秒。
+04065f83d5f889523dea789ad83b1dbad08711dc33661a03c2533b4704b857ac
+
+rain_open.wav  /  66.200 秒  /  立体声
+桥面夜雨。取 195774 的 1.5 至 74.5 秒，保留较宽频带及远雷，交叉淡化 6.8 秒。
+d87c11c94c686bbb62b178cf0e75593f9cfee32ff4e07bff9703b93c26e7aeef
+
+wind.wav  /  66.300 秒  /  立体声
+阵风。取 217506 的 26.5 至 100.5 秒，衰减过低的风压与尖锐的高频。交叉淡化 7.7 秒。
+eb9922cec6a3cdb97856a80ac3fe42c669e1af05cf0dd22cf7e3a82ec9f9f5cd
+
+room.wav  /  10.850 秒  /  单声道
+室内底噪。取 426767 的 1.25 至 14.8 秒，避开末尾闷响，滤波后交叉淡化 2.7 秒。
+d7734e667415245d2f4a33c68eab542aab50dd593dfe46798666c4a61e0e69a5
+
+static.wav  /  11.750 秒  /  单声道
+录音底噪。将 426767 的高频底噪与 675720 磁带转录的高频杂音混合，压低瞬态，交叉淡化 1.8 秒。
+a6ad5e88f9786e42d5db46dc6dd04c34229342a5bd69fd8a96e6040391691e0a
+
+heart.wav  /  38.880 秒  /  单声道
+急促心跳。取 675720 的 0.43 至 39.365 秒，保留各拍原有间距，滤除低频震动与高频杂音，在两拍间交叉淡化 55 毫秒。
+3d8d67cd2a2821b1c9fea491d6225294dcd23abf7b364e5c9ebd6439e425d9fe
+
+breath.wav  /  13.317 秒  /  单声道
+紧张时的喘息。把 ceberation 的 235519 按吸气、呼气拆开，从中选取八个片段，变速、调整强弱与间隔后重排，收短各段边缘。
+7e2a41a8147027b8643b66aa4fade7d35be77107e1089c3be10b589caad8f8ae
+
+quiet.wav  /  0.414 秒  /  单声道
+短吸气。单独剪出 ceberation 的 235519 中 0.422 至 0.886 秒的吸气，略加快，淡入淡出。
+d2f17e8aef12f9595e24dc6427fa79bd49312a5875e5fc5d1ddba67fe989484c

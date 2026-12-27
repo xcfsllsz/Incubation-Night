@@ -1,0 +1,23 @@
+INCUBATION    脚步录音
+
+以下三段录音在 Freesound 上均标注 CC0 1.0 Universal。感谢两位录音者。
+https://creativecommons.org/publicdomain/zero/1.0/
+
+住宅木地板    Steps/home01.wav 至 home08.wav
+Yuval    footsteps socks wood
+https://freesound.org/people/Yuval/sounds/210770/
+穿袜踩木地板，Beyer M110 与 ULN-2 录制。
+
+室内硬地    Steps/hall01.wav 至 hall08.wav
+SpliceSound    Footsteps, Tile, Male Sneakers, Slow Pace.wav
+https://freesound.org/people/SpliceSound/sounds/170506/
+运动鞋在瓷砖上慢走。
+
+湿路    Steps/wet01.wav 至 wet08.wav
+Yuval    footsteps pavement street
+https://freesound.org/people/Yuval/sounds/205817/
+皮鞋走过潮湿的人行道，鞋侧 EM172 麦克风近录，PCM M10 录音。
+
+本工程使用各作品页面提供的高质量 MP3 预览。每段选取八次不同的落脚，
+将立体声混为单声道，滤去低频震动并柔化高频，修剪首尾，逐条调整电平。
+导入 Unity 前的文件为 44.1 kHz、16 位单声道 PCM WAV。

@@ -1,0 +1,4 @@
+NotoSerifSC
+https://github.com/google/fonts/tree/main/ofl/notoserifsc
+SIL OFL 1.1
+Variable TTF

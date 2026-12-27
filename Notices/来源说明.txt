@@ -1,0 +1,30 @@
+《潜伏期 · 夜班》  INCUBATION    原创内容和素材索引
+
+本作为命题「我爱你」的架空科幻游戏。《潜伏期》创作组负责故事与概念设计，
+Codex 协作完成程序、美术和演出。病区、环城连廊、档案库、住宅和角色由 Unity 在运行时构建。
+波形终端、历史样本图像、交互与场景着色器由本工程制作。蜡笔画与撕边由 Workshop/crayon.py 生成。
+
+中文配音与公共广播
+值班医生、三位患者、录音中的人物、终端问询与查档提示、开场应急广播均由本地
+Qwen3-TTS-12Hz-1.7B-VoiceDesign 合成。角色使用虚构声线，未克隆真人声音。
+制作时根据场景处理响度、频响与空间感。磁带和历史影像的声轨另加轻微抖动和底噪。
+随附的两段社区广播环境素材由 OpenAI Sound 生成，经过节选、窄带滤波和延迟处理。
+游戏从本地播放成品音频。Dialogue.tsv 列出每句录音的编号、角色、时长、电平和导入前 WAV 的 SHA-256。
+
+音效与字体
+第三方基础素材见 Inventory.tsv。每行含库存文件原名、源文件 SHA-256、许可及工程资源名。无上游版本号的文件以哈希值固定版本。
+LoFiHorror 和 GameSoundEffects800 的音效使用 CC0。后者的文件名尾码对应 GameSoundEffects800/LICENSES.txt 中的创作者和来源。
+脚步、环境和物件声的录音人、许可证、原始作品页与加工方法详见同目录的《脚步录音.txt》《环境实录.txt》《物件拟音.txt》。
+呼吸声改编自 ceberation 的 Heavy Breathing.wav，按 CC BY 3.0 Unported 署名，原作、许可链接与改编说明见《环境实录.txt》。
+Unity 在构建时会转码部分音效。素材清单包括随包保留的备用音效。
+Noto Sans SC 与 Noto Serif SC 遵守 SIL Open Font License 1.1。静态化并更名为 RaincellSlate 与 RaincellInk。许可原文和版权行保留在两个字体子目录。
+原始资源页由每个子目录的 Source.txt 指明。
+Unity 6000.7.1f1 与 URP 17.7.0 的依赖清单在工程 Packages 目录。
+
+开源交互设计阅读记录
+Adventures with Anxiety!    ba2421f7    重新理解同一动作
+Memora    de92155a    持续按住与放手取消
+Gravitation    f93479fd    相同位置与缺席的回应
+Ethics Please    802212ea    独立核对证据和解释
+未复制上述游戏的代码、文字、音频或美术资产。
+
