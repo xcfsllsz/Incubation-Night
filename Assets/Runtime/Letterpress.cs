@@ -88,11 +88,11 @@ public partial class RainGame {
             float h=subtitle.Length*size>1280?126:82;
             Box(new Rect(800-w/2,770-h/2,w,h),"071219",.83f);
             if(speaker!=""){
-                if(inWard){
+                if(inWard||inVault){
                     float nameWidth=Max(114,76+19*speaker.Length);
                     Box(new Rect(800-nameWidth/2,713-h/2,nameWidth,36),"071219",.82f);
                 }
-                Txt(new Rect(250,713-h/2,1100,inWard?36:54),"「 "+speaker+" 」",19,speaker=="她"?Rust:Mint,Mid);
+                Txt(new Rect(250,713-h/2,1100,inWard||inVault?36:54),"「 "+speaker+" 」",19,speaker=="她"?Rust:Mint,Mid);
             }
             Txt(new Rect(160,770-h/2,1280,h),subtitle,size,Milk,Mid,true);
         }else Txt(new Rect(90,390,1420,120),subtitle,size,lastAnswer?"FFFFFF":Milk,Mid,true);

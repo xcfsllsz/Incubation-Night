@@ -62,9 +62,10 @@ public partial class RainGame {
         AddCopy("past1");AddCopy("past2");AddCopy("past3");
         Sfx("paper");yield return Page("past4");
         Note("他追出去给妻子送伞。旧病历上写着恢复健康。我用今天的仪器测了一遍，阳性。");
-        Notice("旧病历附信已收进随记，按 Tab 可查阅",4.5f);
+
         pianoLevel=0;
         yield return Reflect(421,744);
+        Notice("按 Tab 打开随记，可翻阅「旧病历附信」",4);
         yield return Sec(.6f);
         yield return WalkTo("history","查查合同到期那天，017 是几点走的","调出 017 的签退记录",.45f,2.6f,745);
         Sfx("paper");BeginReview("signout");

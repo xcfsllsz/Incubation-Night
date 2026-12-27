@@ -96,7 +96,8 @@ public partial class RainGame
     // on either side of the chase, and reach the ending from a direct jump.
     IEnumerator CheckChapterEntry(int n, bool archive)
     {
-        do { yield return null; } while (loading || !room || dark > .01f || shotTarget);
+        // Chapter 1 opens on a fixed camera before the player spawns.
+        do { yield return null; } while (loading || !room || dark > .01f || !motor.enabled || shotTarget);
         string scene = n switch {1=>"Causeway",5=>"Residence",7 when !archive=>"Transit",
                                  7 or 8=>"Repository",_=>"Ward"};
         if (chapter!=n || room.gameObject.scene.name!=scene || !chapterPlay || !motor.enabled ||

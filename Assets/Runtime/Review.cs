@@ -60,7 +60,7 @@ public partial class RainGame {
             else {
                 var play=Spot("caseA","重新放入原片",.46f,2.6f);
                 var view=Spot("history","重看 017 的复检单",.32f,2.45f);
-                yield return Seek("左侧放映机可以重放原片，也可以回到出纸口核对复检单",
+                yield return Seek("可以重新放映，也可以回出纸口核对复检单",
                     autoTest&&alternate&&!checkedFile?new[]{view,play}:new[]{play,view});
                 if(used=="history"){checkedFile=true;Sfx("paper");yield return Page("found31");continue;}
             }

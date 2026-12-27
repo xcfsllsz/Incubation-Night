@@ -435,20 +435,26 @@ public sealed class Vault : MonoBehaviour
         Box(red,Point(-.113f,.005f,-.011f),Point(.007f,.354f,.002f));
         void Rule(int color,float x,float y,float width,float height)=>
             Box(color,Point(x,y,-.011f),Point(width,height,.002f));
-        Stripe(Point(-.042f,.124f,-.012f),Q.identity,"017",.0064f,0x862115);
-        Rule(Ink,.069f,.136f,.069f,.009f);
-        Rule(Metal,.058f,.114f,.047f,.005f);
-        Rule(red,.004f,.078f,.204f,.005f);
-        for(int row=0;row<4;row++){
-            float y=.052f-.037f*row;
-            Rule(Ink,-.073f,y,.046f,.006f);
-            float width=row==1?.084f:row==3?.065f:.119f;
-            Rule(Ink,-.023f+width*.5f,y,width,.005f);
-            Rule(Rail,.004f,y-.015f,.202f,.002f);
-        }
-        Rule(Metal,-.055f,-.131f,.082f,.005f);
+        Rule(red,.004f,.078f,.204f,.002f);
+        for(int row=0;row<4;row++)Rule(Rail,.004f,.036f-.037f*row,.202f,.0008f);
         Box(red,Point(.062f,-.121f,-.012f),Point(.077f,.031f,.003f),Q.Euler(0,0,6));
-        End("017 干预记录",center).localRotation=tilt*Q.Euler(0,0,-2);
+        Transform paper=End("017 干预记录",center);
+        paper.localRotation=tilt*Q.Euler(0,0,-2);
+        var face=Resources.Load<Font>("Slate");
+        void Print(string s,float x,float y,float width,float size,int color=Ink)=>
+            Ward.PrintSign(paper,face,s,Point(x,y,-.014f),Q.identity,width,size,color);
+        Print("017",-.049f,.126f,.112f,.051f,red);
+        Print("隔离层",.062f,.141f,.084f,.014f);
+        Print("复检单",.062f,.113f,.084f,.019f);
+        string[] keys={"医师","记忆","复检","附页"};
+        string[] values={"0712","完整","阴性","031 号初诊记录"};
+        for(int i=0;i<keys.Length;i++){
+            float y=.054f-i*.037f;
+            Print(keys[i],-.067f,y,.05f,.014f,Slate);
+            Print(values[i],.045f,y,.131f,.014f);
+        }
+        Print("病案室留存",-.051f,-.119f,.09f,.012f,Slate);
+        Ward.PrintSign(paper,face,"已归档",Point(.062f,-.121f,-.015f),Q.Euler(0,0,6),.066f,.016f,White);
     }
 
     void Chassis()
