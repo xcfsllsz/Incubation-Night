@@ -11,7 +11,10 @@ public class RoomLayer : MonoBehaviour
         if(zone==Zone.Transit){transit=Transit.Make(transform);return;}
         if(zone==Zone.Hospital) {
             ward=Ward.Make(transform,chapter);
-            Ring.Make(transform,false,chapter==8,chapter!=8).transform.localPosition=Vector3.forward*10.85f;
+            // Ring's local X runs along the skyline. In the hospital this is
+            // the length of the gallery, with the towers on the right (+X).
+            var outside=Ring.Make(transform,false,chapter==8,chapter!=8).transform;
+            outside.SetLocalPositionAndRotation(new Vector3(5,0,Ward.EndZ*.5f),Quaternion.Euler(0,90,0));
             return;
         }
         if(zone==Zone.Archive) {vault=Vault.Make(transform); return;}

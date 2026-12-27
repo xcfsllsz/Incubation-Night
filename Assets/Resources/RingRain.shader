@@ -36,9 +36,14 @@ Shader "Incubation/Downpour"
                     // entire volume stays outside the window, including lateral gusts.
                     float street=_RingMood.z;
                     float3 span=lerp(float3(29,27,23),float3(36,28,36),street);
-                    float3 offset=lerp(float3(0,0,16.45+unity_ObjectToWorld._m23),_WorldSpaceCameraPos.xyz,street);
                     float3 fall=float3(-1.04*t,-t*(11+s.x*10),.4*t);
-                    worldPos=(frac(p+fall/span)-.5)*span+offset;
+                    // Wrap along the facade in local space. Keep the rain fixed
+                    // against the buildings as the eye moves past each window.
+                    float3 eye=TransformWorldToObject(_WorldSpaceCameraPos.xyz);
+                    float3 centre=float3(eye.x,0,16.45);
+                    float3 drops=(frac(p+(fall-centre*float3(1,0,0))/span)-.5)*span;
+                    worldPos=street>.5 ? (frac(p+fall/span)-.5)*span+_WorldSpaceCameraPos.xyz
+                                       : TransformObjectToWorld(drops+centre);
                     float d=distance(worldPos,_WorldSpaceCameraPos);
                     float lengthY=(.073+.253*s.y)*(.53+s.x*.7);
                     float width=max(.003,d*.00072);

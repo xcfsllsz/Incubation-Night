@@ -1,4 +1,4 @@
-"""Procedural wax strokes for the drawing and its six tear masks."""
+"""Procedural wax strokes for the childhood drawing."""
 from PIL import Image,ImageDraw
 import numpy as np
 from pathlib import Path
@@ -70,12 +70,3 @@ p+=rs.normal(0,5,(h,w,1))
 p[rs.random((h,w))<.064]=[250,234,211]
 img=Image.fromarray(np.uint8(p.clip(0,255)))
 img.save(out/'Drawing.png')
-y,x=np.indices((h,w))
-def rip(n):return np.interp(np.arange(n),np.arange(0,n,8),rs.uniform(-15,15,len(np.arange(0,n,8))))+np.sin(np.arange(n)*.027)*11
-idx=(x>=400+rip(h)[:,None])*1+(x>=800+rip(h)[:,None])*1+(y>=400+rip(w))*3
-for i in range(6):
-    b=img.copy()
-    b.putalpha(Image.fromarray(np.uint8(idx==i)*255))
-    xx,yy=(i%3)*400,(i//3)*400
-    b.crop((xx-32,yy-32,xx+432,yy+432)).save(out/f'Torn{i}.png')
-

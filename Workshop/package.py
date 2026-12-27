@@ -132,12 +132,12 @@ def project_files(plan):
         paths.update(p.relative_to(root).as_posix() for p in (root / 'Assets' / folder).glob(pattern))
     resources = {'Cues.json', 'Director.prefab', 'Slate.ttf', 'Ink.ttf', 'Lit.mat', 'Glow.mat',
                  'Drawing.png', 'Contact.shader', 'GuardianVelvet.shader', 'RingCity.shader',
-                 'RingRain.shader', 'RingDeck.shader', *(f'Torn{i}.png' for i in range(6))}
+                 'RingRain.shader', 'RingDeck.shader'}
     for path in walk(bank.parent):
         if path.suffix == '.meta':
             continue
         rel = path.relative_to(bank.parent)
-        audio = (rel.parent.as_posix() in ('Air', 'Foley', 'Objects', 'Steps') and path.suffix in ('.wav', '.ogg'))
+        audio = (rel.parent.as_posix() in ('Air', 'Foley', 'Objects', 'Steps', 'Music') and path.suffix in ('.wav', '.ogg'))
         speech = rel.parent.as_posix() == 'Dialogue' and path.suffix == '.wav'
         require(audio or speech or rel.as_posix() in resources, f'Unexpected Unity resource: {rel}')
         resources.add(rel.as_posix())
@@ -193,7 +193,7 @@ def windows_files(player=player):
             or all(n in files and files[n].stat().st_size for n in loose), 'Missing Windows assets')
     # The managed assembly contains type names as UTF-8 and string literals as UTF-16LE.
     managed = files['Incubation_Data/Managed/Assembly-CSharp.dll'].read_bytes()
-    require(all(t in managed for t in (b'Ward', b'Intervene', b'Outage', b'AccessArchive', b'OnDuty', b'Pursuit', b'Custody', b'BindAnnals')),
+    require(all(t in managed for t in (b'Ward', b'Intervene', b'ConsultTeacher', b'AccessArchive', b'OnDuty', b'Pursuit', b'Custody', b'BindAnnals')),
             'Rebuild the Windows player from the night shift project')
     require(not sensitive.search(managed.replace(b'\0', b'')), 'Check managed assembly for credentials')
     require((player / 'Notices/Dialogue.tsv').read_bytes() == report.read_bytes(),
@@ -249,7 +249,7 @@ def main():
     if 'project' in targets:
         package('Unity6', project_files(plan), args.check, pending)
     if 'win' in targets:
-        package('Win64', windows_files(root / 'Build/Night-3.0/Incubation' if args.parallel_player else player), args.check, pending)
+        package('Win64', windows_files(root / 'Build/Night-3.1/Incubation' if args.parallel_player else player), args.check, pending)
 
 
 if __name__ == '__main__':

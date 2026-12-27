@@ -44,6 +44,7 @@ public sealed class Vault : MonoBehaviour
     readonly List<Transform> cursors=new List<Transform>();
     readonly System.Random rand=new System.Random(6107);
     Transform rotor, gimbal, platen;
+    public V ReportCenter=>P("history")+transform.TransformVector(Point(.78f,.18f,-.05f));
     Camera reflected;
     RenderTexture buffer;
     Material deck;
@@ -201,7 +202,11 @@ public sealed class Vault : MonoBehaviour
         Console("caseB",41,2);
         Console("verify",0,3);
         Chassis();
+        V tray=transform.InverseTransformPoint(ReportCenter);
+        Q tilt=Yaw(16)*Q.Euler(29,0,0);
+        OutputTray(tray,tilt);
         End("档案厅",V.zero);
+        PatientReport(tray,tilt);
         Carousel();
         Pool(C+Point(0,2.6f,-1.45f),0x91DCFF,6,4.2f);
         Pool(C+Point(0,3.2f,3.2f),0x87C6E8,6,3.8f);
@@ -406,6 +411,46 @@ public sealed class Vault : MonoBehaviour
             Solid(At(0,.63f,.97f),new V(1.46f,3.5f,.42f),q);
         }
     }
+    void OutputTray(V center,Q tilt)
+    {
+        V At(float x,float y,float z)=>center+tilt*Point(x,y,z);
+        // The mounting arm runs under the right edge of the console.
+        Box(Metal,center+Point(-.116f,-.21f,.175f),Point(.345f,.088f,.178f));
+        Box(Slate,center+Point(.03f,-.135f,.125f),Point(.156f,.175f,.181f));
+        ShellBox(Shell,At(0,0,.034f),Point(.326f,.453f,.052f),tilt,.023f);
+        ShellBox(Ink,At(0,0,.007f),Point(.302f,.422f,.006f),tilt,.012f);
+        Box(Rail,At(0,-.205f,-.008f),Point(.31f,.018f,.041f),tilt);
+        ShellBox(Metal,At(0,.207f,-.006f),Point(.321f,.043f,.048f),tilt,.011f);
+        Box(Ink,At(0,.191f,-.031f),Point(.281f,.008f,.003f),tilt);
+    }
+
+    void PatientReport(V center,Q tilt)
+    {
+        // Build the paper in the plane of the tray, slightly askew.
+        const int red=0xAF3020;
+        Box(0xE7B469,V.zero,Point(.276f,.376f,.008f));
+        Box(0xE7B469,Point(.138f,.097f,0),Point(.018f,.074f,.007f));
+        Box(Ceramic,Point(-.003f,.002f,-.006f),Point(.253f,.356f,.004f));
+        Box(White,Point(.002f,.005f,-.009f),Point(.248f,.354f,.002f));
+        Box(red,Point(-.113f,.005f,-.011f),Point(.007f,.354f,.002f));
+        void Rule(int color,float x,float y,float width,float height)=>
+            Box(color,Point(x,y,-.011f),Point(width,height,.002f));
+        Stripe(Point(-.042f,.124f,-.012f),Q.identity,"017",.0064f,0x862115);
+        Rule(Ink,.069f,.136f,.069f,.009f);
+        Rule(Metal,.058f,.114f,.047f,.005f);
+        Rule(red,.004f,.078f,.204f,.005f);
+        for(int row=0;row<4;row++){
+            float y=.052f-.037f*row;
+            Rule(Ink,-.073f,y,.046f,.006f);
+            float width=row==1?.084f:row==3?.065f:.119f;
+            Rule(Ink,-.023f+width*.5f,y,width,.005f);
+            Rule(Rail,.004f,y-.015f,.202f,.002f);
+        }
+        Rule(Metal,-.055f,-.131f,.082f,.005f);
+        Box(red,Point(.062f,-.121f,-.012f),Point(.077f,.031f,.003f),Q.Euler(0,0,6));
+        End("017 干预记录",center).localRotation=tilt*Q.Euler(0,0,-2);
+    }
+
     void Chassis()
     {
         Disc(Ink,C+Y*.108f,.723f,.208f);

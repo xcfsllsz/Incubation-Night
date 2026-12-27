@@ -21,7 +21,7 @@ public static class Edition {
     public static void Prepare() {
         PlayerSettings.productName="Incubation Night";
         PlayerSettings.companyName="WindowRain";
-        PlayerSettings.bundleVersion="3.0.0";
+        PlayerSettings.bundleVersion="3.1.0";
         PlayerSettings.defaultScreenWidth=1600;
         PlayerSettings.defaultScreenHeight=900;
         PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
@@ -62,7 +62,7 @@ public static class Edition {
             EditorSceneManager.SaveScene(scene,PathOf("Transit"));
             EditorSceneManager.OpenScene(PathOf("Overture"));
         }
-        PlayerSettings.bundleVersion="3.0.0";
+        PlayerSettings.bundleVersion="3.1.0";
         EditorBuildSettings.scenes=locations.Select(l=>new EditorBuildSettingsScene(PathOf(l),true)).ToArray();
         AssetDatabase.SaveAssets();
     }
@@ -73,7 +73,9 @@ public static class Edition {
             "Proof/PaperPreview/Incubation":"Build/Incubation";
         // Avoid touching the installation of a playtest that is still open.
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-parallelPlayer")>=0)
-            output="Build/Night-3.0/Incubation";
+            output="Build/Night-3.1/Incubation";
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-musicPlayer")>=0)
+            output="Build/Piano/Incubation";
         Directory.CreateDirectory(output);
         var o=new BuildPlayerOptions{ scenes=locations.Select(PathOf).ToArray(),target=BuildTarget.StandaloneWindows64,locationPathName=output+"/Incubation.exe",options=BuildOptions.CompressWithLz4HC };
         var r=BuildPipeline.BuildPlayer(o);

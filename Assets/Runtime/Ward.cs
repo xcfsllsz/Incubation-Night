@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
 using System.Collections.Generic;
@@ -6,11 +6,11 @@ using V = UnityEngine.Vector3;
 using Q = UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 
-/// <summary>Seventh Ring medical dispatch. The central gallery looks out
-/// toward the elevated line. x=±2.35 are the two glazed observation walls.
+/// <summary>Seventh Ring medical dispatch. The gallery follows the elevated
+/// line. x=±2.35 are the two observation walls, with city windows to the right.
 /// All furniture has simplified colliders, separate from the finish mesh.</summary>
 [DefaultExecutionOrder(710)]
-public sealed class Ward : MonoBehaviour
+public sealed partial class Ward : MonoBehaviour
 {
     public static Ward Make(Transform parent,int chapter)
     {
@@ -38,16 +38,31 @@ public sealed class Ward : MonoBehaviour
     readonly List<(Transform blade,float spin)> fans=new();
 
     int ch;
+    Transform liftRoute,liftHandle,liftLeft,liftRight;
+    Light carLight;
     bool Day=>ch==8;
-    bool Emergency=>ch==3;
-    public int scan=-1;
-    const int Base=0x183648, Rail=0x466478, Steel=0x7796A0, Teal=0x35616A, Coal=0x0A1C2A,
-        Midnight=0x102A38, Wall=0xA5BEBB, Ivory=0xE4DFC9, Cold=0x9FC1CD, Copper=0xB26139,
-        Bed=0x91AFAD, Rust=0xDA713B, Marigold=0xE99B42, Lead=0x344451,
-        Glow=0x1000000, Dim=0x2000000, LightBlue=Glow|0x70D4EC, White=Glow|0xD4F1E5,
-        Amber=Glow|0xFFA345, Mint=Glow|0x61EBB8, Red=Glow|0xFF3125, Soft=Dim|0x53A6AC;
-    int Lamp=>Emergency?Red:Day?Amber:LightBlue;
-    int LampWhite=>Emergency?Dim|0xCB4533:Day?Glow|0xFFE7BA:White;
+    public bool LockedDown {get;private set;}
+    public void LockExit()
+    {
+        LockedDown=true;
+        if(liftRoute)liftRoute.gameObject.SetActive(true);
+        // Only the exit reader and door change colour. Other amber wayfinding
+        // (especially the lift switch) must remain legible during lockdown.
+        var red=Paint(Red).GetColor("_BaseColor");
+        Paint(ExitSignal).SetColor("_BaseColor",red);
+        Paint(ExitClear).SetColor("_BaseColor",red);
+    }
+    // Washable wall panels, a lower impact band and satin stainless fittings.
+    // Only equipment, signals and the actual luminaires need to emit light.
+    const int Base=0xC4D1CA, Rail=0x819B97, Steel=0xACBAB9, Teal=0x568B82, Coal=0x182F34,
+        Midnight=0x284B4A, Wall=0xF1EEE2, Ivory=0xF8F5E9, Cold=0xDEE6E1, Copper=0xAC7148,
+        Bed=0xA5C4BA, Rust=0xB35736, Marigold=0xD9A145, Lead=0x526967,
+        Dado=0xA6C9BA, Door=0x87B5A7, Trim=0x46786F, Ceiling=0xE5E6DE,
+        Glow=0x1000000, Dim=0x2000000, White=Glow|0xF5F6EC,
+        Amber=Glow|0xFFA345, Mint=Glow|0x61EBB8, Red=Glow|0xFF3125, Soft=Dim|0x75A79F,
+        ExitSignal=Glow|0xFFB433, ExitClear=Glow|0x65E9B5, LiftGreen=Glow|0x06AD94,
+        SignGreen=Dim|0x185C54, SignWhite=Dim|0xF0F2E8, Print=0x133F39, Paper=0xF8FBF4;
+    int LampWhite=>Day?Glow|0xFFE7BA:White;
     static V v(float x,float y,float z)=>new V(x,y,z);
     static Q Y(float angle)=>Q.Euler(0,angle,0);
     static readonly V Up=V.up;
@@ -84,8 +99,9 @@ public sealed class Ward : MonoBehaviour
         tint.a=1;
         m.SetColor("_BaseColor",tint);
         if(!light){
-            m.SetFloat("_Metallic",key==Rail||key==Steel||key==Lead?.37f:.04f);
-            m.SetFloat("_Smoothness",key==Bed?.19f:key==Coal?.63f:.42f);
+            bool metal=key==Rail||key==Steel||key==Lead;
+            m.SetFloat("_Metallic",metal?.24f:0);
+            m.SetFloat("_Smoothness",metal?.37f:key==Coal?.46f:.19f);
         }
         paints.Add(key,m);owned.Add(m);
         return m;
@@ -205,27 +221,35 @@ public sealed class Ward : MonoBehaviour
     }
 
     // High-resolution world-space printed signs. The front normal is local -Z.
-    Canvas Sign(V p,Q q,float w,float h)
+    internal static Canvas Sign(Transform parent,V p,Q q,float w,float h,float pixelsPerMeter=400f)
     {
         var go=new GameObject("标牌",typeof(RectTransform),typeof(Canvas));
-        var rt=go.GetComponent<RectTransform>();rt.SetParent(transform,false);
-        rt.localPosition=p;rt.localRotation=Fix(q);rt.localScale=V.one/400f;
-        rt.sizeDelta=new Vector2(w*400,h*400);
+        var rt=go.GetComponent<RectTransform>();rt.SetParent(parent,false);
+        rt.localPosition=p;rt.localRotation=Fix(q);rt.localScale=V.one/pixelsPerMeter;
+        rt.sizeDelta=new Vector2(w,h)*pixelsPerMeter;
         var canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.WorldSpace;
         return canvas;
     }
-    void Label(string s,V p,Q q,float w,float h,int c=0xC8F5F0)
+    // Physical em heights (metres) across all ward signage. Use one atlas
+    // size so a room number and a desk label share the same glyph outlines.
+    const float NumberSize=.20f, GuideSize=.14f, PanelSize=.10f, DeviceSize=.075f;
+    void Label(string s,V p,Q q,float w,float h,int c=Paper)
+        =>PrintSign(transform,type,s,p,q,w,h,c);
+    internal static void PrintSign(Transform parent,Font type,string s,V p,Q q,float w,float h,int c)
     {
-        var canvas=Sign(p,q,w,h*1.75f);
+        const int em=40;
+        var canvas=Sign(parent,p,q,w,h*1.6f,em/h);
         var g=new GameObject(s,typeof(RectTransform),typeof(CanvasRenderer),typeof(Text));
         var rt=g.GetComponent<RectTransform>();
         rt.SetParent(canvas.transform,false);
         rt.anchorMin=Vector2.zero;rt.anchorMax=Vector2.one;rt.offsetMin=rt.offsetMax=Vector2.zero;
         var text=g.GetComponent<Text>();
         text.font=type;
-        text.fontSize=RoundToInt(400*h);text.alignment=TextAnchor.MiddleCenter;
+        text.fontSize=em;text.alignment=TextAnchor.MiddleCenter;
         text.text=s;text.color=Ink(c);text.raycastTarget=false;text.supportRichText=false;
         text.horizontalOverflow=HorizontalWrapMode.Overflow;text.verticalOverflow=VerticalWrapMode.Overflow;
+        if(Debug.isDebugBuild&&text.preferredWidth*h/em>w+.001f)
+            Debug.LogWarning("病区标牌超宽 "+s);
     }
     void Glass(V p,Q q,float width,float height)
     {
@@ -241,7 +265,7 @@ public sealed class Ward : MonoBehaviour
             }
             pane.Apply();owned.Add(pane);
         }
-        var box=Sign(p,q,width,height);
+        var box=Sign(transform,p,q,width,height);
         var g=new GameObject("玻璃",typeof(RectTransform),typeof(CanvasRenderer),typeof(RawImage));
         var rt=g.GetComponent<RectTransform>();rt.SetParent(box.transform,false);
         rt.anchorMin=Vector2.zero;rt.anchorMax=Vector2.one;rt.offsetMin=rt.offsetMax=Vector2.zero;
@@ -254,18 +278,30 @@ public sealed class Ward : MonoBehaviour
         type=Resources.Load<Font>("Slate");
         Deck();OuterWalls();Gallery();
         Reception();
-        Cubicle(-1,0,3);Cubicle(1,0,9);
-        Cubicle(-1,1,0);Cubicle(1,1,17);
+        foreach(int id in left)Cubicle(id);
+        foreach(int id in right)if(id!=Vista)Cubicle(id);
         WardEquipment();
         Bake("细部");
     }
 
 
 
+    const float BackZ=-2.92f;
+    // The outer wall steps back to the handrail at every glazed bay.
+    // Cut both slabs to that profile so neither blocks the view down to the ring.
+    void Slab(int color,float y,float thickness)
+    {
+        float edge=PaneX+.1f;
+        Box(color,v((edge-9)/2,y,(EndZ+BackZ)/2),v(edge+9,thickness,EndZ-BackZ));
+        void Wing(float a,float b)=>Box(color,v((9+edge)/2,y,(a+b)/2),v(9-edge,thickness,b-a));
+        Wing(BackZ,FirstBay);
+        for(int i=0;i<right.Length;i++)if(right[i]!=Vista)
+            Wing(FirstBay+i*BayLength,FirstBay+(i+1)*BayLength);
+    }
     void Deck()
     {
-        V origin=v(0,-.09f,6.18f),size=v(18,.18f,18.26f);
-        Block(Teal,origin,size);
+        Solid(v(0,-.09f,(EndZ+BackZ)/2),v(18,.18f,EndZ-BackZ));
+        Slab(Base,-.09f,.18f);
         var floor=Bake("磨光的防滑地坪").GetChild(0);
         floor.gameObject.layer=29;
         var shader=Resources.Load<Shader>("RingDeck");
@@ -279,77 +315,123 @@ public sealed class Ward : MonoBehaviour
             cameraBelow.targetTexture=buffer;cameraBelow.clearFlags=CameraClearFlags.SolidColor;
             mirror.SetTexture("_View",buffer);
         }
-        // Painted lanes branch at the bays; the notches count meters.
-        for(int sign=-1;sign<=1;sign+=2){
-            int ink=sign==1?Soft:Marigold;
-            for(int i=0;i<3;i++){
-                float z0=new[]{.1f,3.44f,10.24f}[i], z1=new[]{2.39f,9.20f,14.4f}[i];
-                Box(ink,v(sign*.80f,.004f,(z0+z1)*.5f),v(.065f,.008f,z1-z0));
-            }
-            for(int i=0;i<2;i++){
-                float z=2.92f+6.8f*i;
-                Box(ink,v(sign*1.67f,.004f,z-.53f),v(1.80f,.007f,.068f));
-                Box(ink,v(sign*1.67f,.004f,z+.53f),v(1.80f,.007f,.068f));
+        // Only working observation windows get a branch. The two colours run
+        // uninterrupted past the empty rooms and never point into a shutter.
+        foreach(int s in new[]{-1,1}){
+            int ink=s>0?Trim:Marigold;
+            void Lane(float a,float b)=>Box(ink,v(s*.8f,.004f,(a+b)/2),v(.052f,.008f,b-a));
+            float start=.1f;
+            foreach(int id in s<0?left:right){
+                if(!Staffed(id))continue;
+                float z=WindowZ(id);
+                Lane(start,z-.53f);
+                start=z+.53f;
+                foreach(int d in new[]{-1,1})
+                    Box(ink,v(s*1.43f,.004f,z+d*.53f),v(1.32f,.007f,.068f));
                 for(int k=0;k<3;k++){
-                    var a=v(sign*(1.20f+k*.27f),.007f,z);
-                    Stroke(ink,a-v(sign*.18f,0,.20f),a,.045f);
-                    Stroke(ink,a-v(sign*.18f,0,-.20f),a,.045f);
+                    foreach(int d in new[]{-1,1})
+                        Box(ink,v(s*(1.065f+k*.241f),.004f,z+d*.086f),
+                            v(.049f,.008f,.258f),Y(-s*d*42));
                 }
             }
-            for(int i=0;i<29;i++) {
-                float z=i*.5f+.5f;
-                Box(i%5==0?Cold:Steel,v(sign*.69f,.003f,z),v(i%5==0?.11f:.052f,.006f,.018f));
-            }
-            for(int i=0;i<9;i++){
-                var a=v(sign*2.18f,.008f,i*1.62f+1.02f);
-                Box(Base,a,v(.175f,.013f,.54f));
-                Box(Emergency?Red:Soft,a+Up*.009f,v(.052f,.011f,.425f));
-            }
+            Lane(start,EndZ-.65f);
         }
-        Flat(Cold,v(0,.01f,13.57f),v(1.22f,.012f,1.22f),.61f,default,.028f);
-        Cross(Cold,v(0,.022f,13.57f),.65f,Q.Euler(90,0,0));
         Bake("病床路线");
+        if(ch==6){
+            // The last pair points to the emergency switch on the left jamb.
+            for(float z=3.2f;z<EndZ-1.5f;z+=BayLength*.5f){
+                float x=-1.29f*InverseLerp(EndZ-8,EndZ-2,z);
+                for(int s=-1;s<=1;s+=2)for(int i=0;i<2;i++)
+                    Box(LiftGreen,v(x+s*.15f,.012f,z+i*.27f),v(.083f,.006f,.552f),Y(-s*34));
+            }
+            liftRoute=Bake("货梯疏散灯");
+            liftRoute.gameObject.SetActive(false);
+        }
     }
+
+    void CityWindows(float start)
+    {
+        // Two full-height lights per bay share a low sill and bumper rail.
+        float z=start+BayLength/2;
+        Solid(v(PaneX,1.82f,z),v(.23f,3.64f,BayLength+.04f));
+        Box(Dado,v(PaneX,.19f,z),v(.36f,.38f,BayLength));
+        Box(Wall,v(PaneX,3.35f,z),v(.36f,.65f,BayLength));
+        Box(Trim,v(2.161f,.069f,z),v(.018f,.138f,BayLength));
+        Box(Steel,v(PaneX,.393f,z),v(.43f,.054f,BayLength));
+        Flat(Trim,v(2.146f,.882f,z),v(.128f,.09f,BayLength),.06f);
+        Q side=Y(90);
+        for(int i=0;i<2;i++){
+            float mid=start+BayLength*(.25f+i*.5f);
+            V p=v(PaneX,1.72f,mid);
+            Plate(Base,p,v(BayLength/2,2.88f,.242f),.355f,side,.116f);
+            Plate(Steel,p-V.right*.087f,v(BayLength/2-.151f,2.73f,.129f),.281f,side,.045f);
+            Plate(Lead,p-V.right*.132f,v(BayLength/2-.23f,2.65f,.049f),.252f,side,.015f);
+            Glass(p,side,BayLength/2-.16f,2.73f);
+            float post=mid-BayLength/4;
+            Box(Rail,v(PaneX,1.73f,post),v(.29f,2.86f,.105f));
+            Box(Steel,v(2.22f,.886f,post),v(.217f,.117f,.14f));
+        }
+        Pool(v(2.01f,2.75f,z),Day?0xFFE3AF:0x9BC6E3,7.2f,Day?4.6f:1.9f,v(-1,-.61f,0),128);
+    }
+
+    // At an oblique angle the windows also frame the neighbouring hospital
+    // wings. Continue their slab edges and service bays above and below us.
+    void WingFacade(float z,int facing)
+    {
+        const float storey=3.82f;
+        for(int level=-7;level<=4;level++){
+            float floor=level*storey;
+            V At(float x,float y,float depth)=>v(x,floor+y,z+facing*depth);
+            Box(0x243C4D,At(5.68f,1.81f,.127f),v(6.6f,storey,.038f));
+            Box(0x51707C,At(5.68f,-.066f,.185f),v(6.6f,.21f,.18f));
+            Box(Soft,At(5.68f,.061f,.25f),v(6.52f,.021f,.024f));
+            for(int k=0;k<3;k++){
+                float x=3.49f+k*2.16f;
+                Box(0x435E70,At(x,1.83f,.153f),v(2.09f,3.39f,.031f));
+                Box(0x152A3B,At(x,1.79f,.181f),v(1.81f,1.38f,.054f));
+                bool lit=level!=0&&(level+2*k)%3==0;
+                for(int j=0;j<2;j++)
+                    Box(lit?Dim|0xA28C64:0x254658,At(x-.43f+j*.86f,1.8f,.215f),v(.79f,1.21f,.02f));
+                Box(0x6D8490,At(x,1.06f,.236f),v(1.93f,.091f,.165f));
+                Box(0x77929E,At(x+.99f,1.85f,.192f),v(.082f,3.47f,.082f));
+            }
+            Box(Amber,At(8.91f,2.91f,.246f),v(.043f,.49f,.061f));
+        }
+    }
+
     void OuterWalls()
     {
-        Block(Base,v(0,1.84f,-2.92f),v(18,3.68f,.22f));
-        for(int s=-1;s<=1;s+=2){
-            Block(Base,v(s*8.95f,1.84f,6.16f),v(.22f,3.68f,18.36f));
-            Block(Midnight,v(s*5.65f,1.84f,.56f),v(6.69f,3.68f,.22f));
-            Block(Midnight,v(s*5.65f,1.84f,7.7f),v(6.69f,3.68f,.24f));
-            // End wall is a double-skin porthole framed by ceramic cheeks.
-            for(int i=0;i<3;i++){
-                float x=(i-1)*5.88f;
-                if(i==1&&s==1)continue;
-                if(i==0&&s==1||i==2&&s==-1)continue;
-                float w=i==1?4.80f:6.31f;
-                V p=v(x,1.77f,15.21f);
-                Plate(Midnight,p,v(w,3.48f,.27f),.81f,default,.475f);
-                Plate(Steel,p-v(0,0,.11f),v(w-.42f,3.06f,.18f),.61f,default,.18f);
-                Plate(Day?Ivory:Teal,p-v(0,0,.15f),v(w-.62f,2.86f,.12f),.51f,default,.068f);
-                Plate(Day?Amber:Soft,p-v(0,0,.193f),v(w-.85f,2.63f,.038f),.395f,default,.022f);
-                Glass(p,Q.identity,w-.49f,2.84f);
-                Solid(p,v(w,3.65f,.12f));
-                Box(Lead,v(x,.245f,15.08f),v(w,.475f,.37f));
-                Flat(Cold,v(x,.502f,14.96f),v(w-.36f,.088f,.5f),.17f);
-                Box(Lead,v(x,3.41f,15.11f),v(w,.435f,.41f));
-                Box(Day?Amber:Soft,v(x,.365f,14.885f),v(w-.55f,.018f,.014f));
-                var l=Pool(v(x,2.87f,14.69f),Day?0xFFD58A:0x78C6FF,7.15f,Day?7.35f:3.1f,v(.04f,-.52f,-1),130);
-                l.name="窗外漫射";
+        Block(Wall,v(0,1.84f,BackZ),v(18,3.68f,.22f));
+        Block(Wall,v(0,3.12f,EndZ),v(2.5f,1.12f,.22f));
+        foreach(int s in new[]{-1,1}){
+            Block(Wall,v(s*5.125f,1.84f,EndZ),v(7.75f,3.68f,.22f));
+            Block(Base,v(s*8.95f,1.84f,(FirstBay+BackZ)/2),v(.22f,3.68f,FirstBay-BackZ));
+            for(int i=0;i<left.Length;i++){
+                float a=FirstBay+i*BayLength,z=a+BayLength/2;
+                bool glass=s>0&&right[i]==Vista;
+                bool prevGlass=s>0&&i>0&&right[i-1]==Vista;
+                if(!glass||!prevGlass)
+                    Block(Wall,v(s*5.65f,1.84f,a),v(6.69f,3.68f,.22f));
+                if(glass!=prevGlass)WingFacade(a,glass?1:-1);
+                if(glass){CityWindows(a);continue;}
+                Block(Wall,v(s*8.95f,1.84f,z),v(.22f,3.68f,BayLength));
+                for(int j=-1;j<=1;j++){
+                    float rib=z+j*BayLength/3;
+                    Box(Rail,v(s*8.77f,1.84f,rib-1.11f),v(.17f,3.62f,.115f));
+                    Box(Lead,v(s*8.745f,2.81f,rib),v(.16f,.32f,2.06f));
+                    Box(Steel,v(s*8.667f,2.81f,rib),v(.04f,.028f,1.99f));
+                }
+                Box(Rail,v(s*8.76f,.2f,z),v(.2f,.4f,BayLength));
             }
-            for(int i=0;i<6;i++){
-                float z=.96f+i*2.31f;
-                Box(Rail,v(s*8.77f,1.84f,z),v(.17f,3.62f,.115f));
-                Box(Lead,v(s*8.745f,2.81f,z+1.07f),v(.16f,.32f,2.06f));
-                Box(Steel,v(s*8.667f,2.81f,z+1.07f),v(.04f,.028f,1.99f));
-            }
-            Box(Rail,v(s*8.76f,.2f,6.18f),v(.2f,.4f,17.95f));
             Bake("环带外墙");
         }
-        Box(Lead,v(0,3.7f,6.1f),v(18,.12f,18.37f));
-        for(int z=0;z<=6;z++)Box(Midnight,v(0,3.592f,z*2.9f-2.67f),v(18,.14f,.091f));
-        for(int x=-6;x<=6;x++)Box(Midnight,v(x*1.45f,3.61f,6.1f),v(.053f,.086f,18));
+        Slab(Ceiling,3.7f,.12f);
+        for(float z=BackZ+.28f;z<EndZ;z+=BayLength/2)
+            Box(Base,v(-3.3f,3.592f,z),v(11.4f,.14f,.091f));
+        for(int x=-6;x<=1;x++)
+            Box(Base,v(x*1.45f,3.61f,(EndZ+BackZ)/2),v(.053f,.086f,EndZ-BackZ));
         Bake("穿孔顶板");
+        FreightLift();
         // Rear air lock with a small round window, etched cross, and gaskets.
         Plate(Rail,v(0,1.41f,-2.69f),v(3.91f,3.01f,.23f),.49f);
         Plate(Coal,v(0,1.38f,-2.57f),v(3.61f,2.89f,.17f),.39f);
@@ -357,60 +439,124 @@ public sealed class Ward : MonoBehaviour
             Plate(Teal,v(s*.82f,1.24f,-2.47f),v(1.61f,2.53f,.083f),.14f);
             Plate(Steel,v(s*.77f,1.55f,-2.41f),v(1.16f,.69f,.075f),.26f);
             Plate(Midnight,v(s*.77f,1.55f,-2.37f),v(1.09f,.62f,.042f),.23f);
-            Box(Amber,v(s*.034f,1.19f,-2.41f),v(.019f,2.26f,.016f));
-            Cross(Mint,v(s*.77f,1.55f,-2.33f),.29f);
+            Box(ExitSignal,v(s*.034f,1.19f,-2.41f),v(.019f,2.26f,.016f));
+            Cross(ExitClear,v(s*.77f,1.55f,-2.33f),.29f);
         }
-        Label("洁净区出口   /   EXIT",v(0,2.666f,-2.38f),Y(180),2.2f,.162f);
+        Label("洁净区出口",v(0,2.666f,-2.38f),Y(180),2.2f,GuideSize);
         Bake("传递门");
     }
 
-    // Transverse service arches. Each carries its own short throw lamp.
     void Gallery()
     {
-        for(int s=-1;s<=1;s+=2){
-            Box(Coal,v(s*1.15f,3.49f,6.1f),v(.69f,.235f,18.0f));
-            for(int j=0;j<3;j++){
-                float x=s*(.934f+j*.22f);
-                Box(j==1?Copper:Steel,v(x,3.41f,6.12f),v(.118f,.124f,17.97f));
-            }
-            Box(Lamp,v(s*2.098f,3.02f,7.7f),v(.036f,.035f,14.36f));
-        }
-        for(int i=0;i<6;i++){
-            float z=-.42f+i*3.07f;
-            V center=v(0,1.436f,z);
-            Plate(Base,center,v(4.68f,3.74f,.24f),.97f,default,.185f,true);
-            Plate(Steel,center-v(0,0,.023f),v(4.52f,3.58f,.252f),.89f,default,.066f,true);
-            Plate(i==0||i==5?LampWhite:Lamp,center,v(4.39f,3.45f,.105f),.819f,default,.046f,true);
-            // Only the curved head spans the access lane.
-            if(i==5){Bake("端部拱圈");continue;}
-            Box(Base,v(0,3.285f,z+1.49f),v(1.10f,.284f,2.58f));
-            Flat(Cold,v(0,3.143f,z+1.49f),v(.79f,.059f,2.16f),.34f);
-            Flat(LampWhite,v(0,3.109f,z+1.49f),v(.68f,.038f,2.06f),.3f);
-            for(int j=-2;j<=2;j++)Box(Rail,v(0,3.086f,z+1.49f+j*.32f),v(.73f,.014f,.022f));
-            var light=Pool(v(0,2.89f,z+1.12f),Emergency?0xFF4B30:Day?0xFFDC9A:0xBAF1FF,5.2f,Emergency?3.15f:3.23f);
-            if(Emergency||ch==6)alarms.Add((light,light.intensity));
-            Bake("中廊 / 第"+i+"跨");
-        }
-        // Suspended back-lit triage header above the incoming lane.
-        foreach(int s in new[]{-1,1})
-            Box(Steel,v(s*.745f,2.982f,.864f),v(.033f,.36f,.033f));
-        Plate(Rail,v(0,2.641f,.864f),v(2.36f,.544f,.164f),.127f);
-        Plate(Midnight,v(0,2.641f,.778f),v(2.29f,.474f,.044f),.095f);
-        Cross(Amber,v(-.914f,2.643f,.740f),.309f);
-        Label("隔 离 病 区    07",v(.186f,2.695f,.729f),Q.identity,1.60f,.177f);
-        Label("Q U A R A N T I N E      /      W A R D",v(.185f,2.503f,.729f),Q.identity,1.67f,.057f,0x7EC2CB);
-        Plate(Midnight,v(0,2.641f,.957f),v(2.29f,.474f,.044f),.095f);
-        Label("↓   离 区 检 测",v(0,2.641f,.99f),Y(180),2.1f,.168f);
-        // Lamp housings at the far end remain visible from the title view.
+        // A smooth service soffit with recessed light panels. Keep the vents
+        // above the side signs so the room number is visible from both ends.
+        float span=EndZ-BackZ,center=(EndZ+BackZ)/2;
+        Box(Ceiling,v(0,3.36f,center),v(4.62f,.30f,span));
         foreach(int s in new[]{-1,1}){
-            Box(Rail,v(s*.4f,2.99f,14.63f),v(.021f,.77f,.021f));
+            Box(Base,v(s*1.89f,3.18f,center),v(.81f,.18f,span));
+            Box(Rail,v(s*1.495f,3.107f,center),v(.03f,.055f,span));
         }
-        Plate(Coal,v(0,2.30f,14.63f),v(1.02f,1.02f,.245f),.51f);
-        Plate(Lamp,v(0,2.30f,14.469f),v(.93f,.93f,.06f),.465f,default,.026f);
-        Cross(Emergency?Red:Amber,v(0,2.3f,14.418f),.539f);
-        Bake("导视");
+        float pitch=BayLength/2;
+        for(int i=0;i<left.Length*2;i++){
+            float z=FirstBay+i*pitch;
+            Box(Base,v(0,3.201f,z),v(4.42f,.034f,.028f));
+            float mid=z+pitch/2;
+            foreach(int s in new[]{-1,1}){
+                if(i%2==1)continue;
+                Box(Steel,v(1.89f*s,3.084f,mid),v(.41f,.023f,.80f));
+                for(int j=-3;j<=3;j++)
+                    Box(Lead,v(1.89f*s,3.07f,mid+j*.09f),v(.32f,.01f,.035f));
+            }
+            Flat(Steel,v(0,3.173f,mid),v(.76f,.085f,1.89f),.064f);
+            Flat(LampWhite,v(0,3.127f,mid),v(.675f,.024f,1.81f),.031f);
+            Box(Base,v(0,3.112f,mid),v(.68f,.014f,.024f));
+            var light=Pool(v(0,2.93f,mid),Day?0xFFE4B9:0xFFF9EC,5.9f,Day?2.6f:4.5f);
+            if(ch==6)alarms.Add((light,light.intensity));
+            if(i%4==3)Bake("中廊 / 第"+(i/4+1)+"段");
+        }
+
+        // Use one grid for all double-sided signs, including the entrance.
+        void Board(float z,string first,string second,string reverse,bool hospital=false){
+            const float y=2.645f;
+            foreach(int s in new[]{-1,1})
+                Box(Steel,v(s*.64f,2.999f,z),v(.022f,.446f,.022f));
+            Plate(Steel,v(0,y,z),v(1.90f,.40f,.095f),.045f);
+            Plate(SignGreen,v(0,y,z),v(1.86f,.364f,.104f),.03f);
+            Box(SignWhite,v(0,y,z-.055f),v(.009f,.197f,.004f));
+            if(hospital)Cross(SignWhite,v(-.733f,y,z-.068f),.163f);
+            Label(first,v(hospital?-.356f:-.45f,y,z-.06f),Q.identity,hospital?.56f:.805f,GuideSize);
+            Label(second,v(.45f,y,z-.06f),Q.identity,.805f,GuideSize);
+            Label(reverse,v(0,y,z+.06f),Y(180),1.72f,GuideSize);
+        }
+        Board(1.28f,"07 病区","货梯 ↑","↑ 离区复检",true);
+        Board(Offset(3),"← 003","009 →","↑ 护士站 · 出口");
+        Board(Offset(0),"← 旧区","货梯 ↑","↑ 003 · 009");
+        Board(Offset(6),"← 006","货梯 ↑","↑ 护士站 · 出口");
+        Board(Offset(16),"← 007","016–017 →","↑ 旧区 · 护士站");
+        Board(Offset(17),"货梯 ↑","017 →","↑ 离区复检");
+        Bake("病区导视");
     }
 
+    public void PullLift(float hold)=>liftHandle.localPosition=Up*Lerp(.105f,-.105f,hold);
+    public void OpenLift(float amount)
+    {
+        liftLeft.localPosition=V.left*(amount*1.236f);
+        liftRight.localPosition=V.right*(amount*1.236f);
+        carLight.intensity=Max(carLight.intensity,amount*3.1f);
+    }
+    void FreightLift()
+    {
+        // Each steel leaf carries its own collision surface and slides behind
+        // the fixed jamb. The closed stop is 41 cm in front of the end wall.
+        V At(float x,float y,float depth)=>v(x,y,EndZ-depth);
+        foreach(int s in new[]{-1,1}){
+            Plate(Steel,At(s*.622f,1.25f,.21f),v(1.23f,2.62f,.078f),.027f);
+            Box(Lead,At(s*.622f,.915f,.255f),v(1.221f,.196f,.02f));
+            for(int i=0;i<4;i++)Stroke(Lead,At(s*.25f,1.69f+i*.12f,.255f),At(s*.481f,1.69f+i*.12f,.255f),.016f);
+            var leaf=Bake("货梯滑门");
+            var stop=leaf.gameObject.AddComponent<BoxCollider>();
+            stop.center=At(.625f*s,1.28f,.23f);stop.size=v(1.25f,2.56f,.36f);
+            if(s<0)liftLeft=leaf;else liftRight=leaf;
+        }
+        foreach(int s in new[]{-1,1}){
+            Block(Rail,At(1.68f*s,1.48f,.32f),v(.92f,2.96f,.048f));
+            Box(Coal,At(1.493f*s,1.28f,.353f),v(.584f,2.56f,.016f));
+            Box(LiftGreen,At(s*1.752f,1.34f,.371f),v(.044f,2.24f,.016f));
+        }
+        Plate(Rail,At(0,2.865f,.24f),v(4.28f,.684f,.18f),.105f);
+        Box(Coal,At(0,2.55f,.335f),v(3.568f,.101f,.038f));
+        Plate(SignGreen,At(0,2.778f,.34f),v(2.47f,.399f,.075f),.03f);
+        Label("货梯 ↓ B1 运送层",At(0,2.778f,.385f),Q.identity,2.32f,NumberSize);
+        Plate(Amber,At(-1.49f,1.295f,.365f),v(.424f,.8f,.104f),.073f);
+        Plate(Coal,At(-1.49f,1.295f,.419f),v(.38f,.752f,.039f),.059f);
+        Label("紧急降层",At(-1.49f,1.545f,.445f),Q.identity,.35f,DeviceSize);
+        Box(Lead,At(-1.49f,1.239f,.447f),v(.108f,.331f,.028f));
+        Label("▼",At(-1.49f,1.012f,.445f),Q.identity,.22f,PanelSize,0xFFD280);
+        Anchor("lift",At(-1.49f,1.24f,.52f));
+        Pool(At(0,2.66f,1.88f),0xB6F5F0,4.5f,2.45f);
+        Bake("B1 货梯");
+        Box(Amber,At(-1.49f,1.24f,.482f),v(.292f,.081f,.067f));
+        liftHandle=Bake("紧急降层手柄");PullLift(0);
+        // Recessed car behind the fire-rated doors.
+        Block(Lead,At(0,-.048f,-1.35f),v(2.64f,.096f,2.7f));
+        Box(Steel,At(0,.005f,.11f),v(2.43f,.01f,.56f));
+        Box(Amber,At(0,.013f,.27f),v(2.4f,.007f,.041f));
+        Block(Steel,At(0,1.35f,-2.68f),v(2.65f,2.7f,.11f));
+        Box(Base,At(0,2.61f,-1.35f),v(2.64f,.1f,2.71f));
+        Flat(White,At(0,2.54f,-1.35f),v(.78f,.03f,1.96f),.046f);
+        for(int s=-1;s<=1;s+=2){
+            Block(Rail,At(1.31f*s,1.29f,-1.35f),v(.12f,2.58f,2.72f));
+            Box(Lead,At(1.229f*s,.8f,-1.35f),v(.062f,.2f,2.63f));
+            Box(Cold,At(1.195f*s,.87f,-1.35f),v(.055f,.06f,2.59f));
+            Box(White,At(1.199f*s,1.57f,-2.55f),v(.036f,1.74f,.036f));
+        }
+        Box(Lead,At(0,.8f,-2.59f),v(2.51f,.2f,.08f));
+        Box(Cold,At(0,.87f,-2.53f),v(2.4f,.06f,.05f));
+        Plate(SignGreen,At(0,1.65f,-2.56f),v(1.57f,.43f,.07f),.05f);
+        Label("▼  B1  运送层",At(0,1.65f,-2.515f),Q.identity,1.45f,NumberSize);
+        carLight=Pool(At(0,2.22f,-1.3f),0xDCF8FF,3.84f,0);
+        Bake("货梯轿厢");
+    }
 
     // All panel art is drawn in the XY plane, facing local -Z.
     void Reception()
@@ -420,8 +566,10 @@ public sealed class Ward : MonoBehaviour
             var r=Y(-s*21);
             V At(float x,float y,float z)=>origin+r*v(x,y,z);
             string id=s<0?"entryScan":"exitScan";
-            int tone=s<0?Mint:Amber;
-            Anchor(id,At(0,1.169f,-.21f));
+            int tone=s<0?Mint:ExitSignal;
+            // At checkout the player approaches the ward-facing sensor.
+            bool checkout=s>0&&ch==6;
+            Anchor(id,At(0,1.169f,checkout?.255f:-.21f));
             Solid(origin+Up*.70f,v(.615f,1.396f,.45f),r);
             Shade(origin,1.38f,.92f);
             Flat(Lead,origin+Up*.089f,v(.718f,.165f,.508f),.167f,r);
@@ -433,144 +581,169 @@ public sealed class Ward : MonoBehaviour
                 Plate(Coal,At(0,1.159f,side*.207f),v(.58f,.595f,.028f),.166f,q);
                 Plate(tone,At(0,1.161f,side*.224f),v(.523f,.536f,.017f),.143f,q,.015f);
                 Cross(tone,At(0,1.223f,side*.24f),.181f,q);
-                Label(s<0?"入区消杀":"离区复检",At(0,1.012f,side*.245f),q,.48f,.085f);
+                Label(s<0?"入区检测":"离区复检",At(0,1.012f,side*.245f),q,.48f,DeviceSize);
                 for(int i=0;i<6;i++)Box(Lead,At(0,.59f-i*.044f,side*.19f),v(.242f,.021f,.085f),q);
             }
             Box(tone,At(0,.168f,-.243f),v(.251f,.012f,.018f),r);
             Flat(tone,At(0,.813f,0),v(.556f,.038f,.399f),.16f,r);
-            Pool(At(0,1.34f,-.27f),tone,1.06f,.245f);
+            var reader=Pool(At(0,1.34f,checkout?.38f:-.27f),tone,1.06f,.245f);
+            if(checkout){
+                alarms.Add((reader,.85f));
+                alarms.Add((Pool(v(.38f,2.47f,-1.38f),Red,4.5f,0),3.6f));
+            }
         }
-        // Front desk. Medical devices, emergency handset and an old wall clock.
+        // Nurses' station, desk phone and handover folders.
         V p=v(-4.7f,0,-.76f);var q1=Y(-90);
         V L(float x,float y,float z)=>p+q1*v(x,y,z);
         Solid(p+Up*.481f,v(.944f,.954f,2.39f));Shade(p,1.96f,4.17f);
         Flat(Base,L(0,.449f,0),v(2.34f,.868f,.924f),.25f,q1);
         Flat(Cold,L(0,.892f,0),v(2.46f,.103f,1.057f),.29f,q1);
         Flat(Steel,L(0,.206f,0),v(2.36f,.065f,.95f),.25f,q1);
-        Flat(Amber,L(0,.753f,0),v(2.36f,.021f,.937f),.25f,q1);
-        Label("护 士 站      /      07",L(0,.50f,-.492f),q1,1.76f,.155f);
+        Flat(Trim,L(0,.753f,0),v(2.36f,.046f,.937f),.25f,q1);
+        Label("护士站",L(0,.50f,-.492f),q1,1.76f,GuideSize,Print);
         Plate(Lead,L(0,1.264f,-.037f),v(.856f,.544f,.188f),.108f,q1);
         Plate(Coal,L(0,1.264f,-.135f),v(.785f,.484f,.021f),.076f,q1);
-        Label(ch==8?"准予复岗":"夜班交接",L(0,1.324f,-.154f),q1,.65f,.102f);
-        Label("M E D  ·  0 7 1 2",L(0,1.176f,-.154f),q1,.65f,.059f,0xF5BF70);
+        Label("夜班交接",L(0,1.324f,-.154f),q1,.65f,PanelSize);
+        Label("工号 0712",L(0,1.176f,-.154f),q1,.65f,DeviceSize,0xB7D9CB);
         Box(Steel,L(0,.991f,0),v(.084f,.21f,.083f),q1);
         Flat(Ivory,L(0,.963f,-.311f),v(.68f,.044f,.245f),.049f,q1);
         for(int i=0;i<3;i++)for(int j=0;j<10;j++)
             Box(i==0&&j==9?Amber:Teal,L(j*.061f-.272f,.993f,-.25f-.062f*i),v(.055f,.021f,.049f),q1);
         for(int i=0;i<6;i++)
             Flat(i==5?Rust:Ivory,L(.81f,.96f+i*.021f,0),v(.322f,.019f,.423f),.018f,q1*Y(i%2==0?8:-17));
-        Plate(PadColor(),L(-.76f,1.118f,-.06f),v(.286f,.352f,.269f),.071f,q1);
-        Plate(Coal,L(-.76f,1.314f,-.076f),v(.397f,.073f,.182f),.032f,q1);
-        Anchor("station",L(0,1.22f,-.24f));Pool(L(0,2.51f,-.5f),0xFFC683,4.8f,3.88f);
+        Plate(Wall,L(-.76f,1.082f,-.07f),v(.323f,.274f,.247f),.04f,q1);
+        Plate(Midnight,L(-.76f,1.162f,-.197f),v(.226f,.05f,.018f),.012f,q1);
+        for(int row=0;row<3;row++)for(int col=-1;col<=1;col++)
+            Box(Trim,L(-.76f+col*.053f,1.097f-row*.041f,-.201f),v(.041f,.026f,.021f),q1);
+        Plate(Lead,L(-.76f,1.268f,-.067f),v(.397f,.052f,.115f),.025f,q1);
+        foreach(int d in new[]{-1,1})
+            Plate(Lead,L(-.76f+d*.162f,1.246f,-.067f),v(.083f,.089f,.139f),.026f,q1);
+        Anchor("station",L(0,1.22f,-.24f));Pool(L(0,2.51f,-.5f),0xFFE7BF,4.8f,3.1f);
         Box(Base,v(-6.21f,1.6f,-1.134f),v(.435f,3.2f,3.35f));
         Solid(v(-6.21f,1.6f,-1.134f),v(.435f,3.2f,3.35f));
-        Plate(Coal,v(-5.91f,1.71f,-.92f),v(2.21f,1.96f,.17f),.32f,q1);
-        Plate(Soft,v(-5.82f,1.71f,-.92f),v(2.071f,1.842f,.054f),.255f,q1,.029f);
-        Cross(Amber,v(-5.77f,1.976f,-.92f),.524f,q1);
-        Label("第 七 环 区  /  传 染 病 医 院",v(-5.76f,1.47f,-.92f),q1,1.918f,.115f);
-        Label("N I G H T    S H I F T",v(-5.76f,1.18f,-.92f),q1,1.56f,.07f,0x85DED8);
+        Plate(SignWhite,v(-5.95f,1.91f,-.92f),v(2.21f,1.12f,.11f),.055f,q1);
+        Cross(SignGreen,v(-5.875f,2.12f,-.92f),.34f,q1);
+        Label("第七环区传染病医院",v(-5.88f,1.73f,-.92f),q1,1.918f,GuideSize,Print);
         Bake("护士工作站");
-        // The service lift descends to the transport level.
+        // The unit rolls out from the open docking bay opposite reception.
         V door=v(4.7f,0,-2.67f);
         Q face=Y(180);
-        Plate(Rail,door+Up*1.49f,v(3.31f,3.195f,.323f),.395f,face);
-        Plate(Coal,door+v(0,1.41f,.201f),v(3.01f,2.917f,.178f),.32f,face);
-        Solid(door+v(0,1.5f,.12f),v(3.38f,3,.41f));
+        Anchor("dock",door+V.forward*1.04f);
+        Plate(Rail,door+Up*1.37f,v(2.71f,2.88f,.22f),.325f,face);
+        Plate(Coal,door+v(0,1.14f,.132f),v(2.34f,2.36f,.067f),.21f,face);
+        Solid(door+Up*1.38f,v(2.71f,2.81f,.34f));
         foreach(int s in new[]{-1,1}){
-            Plate(Steel,door+v(s*.626f,1.24f,.305f),v(1.24f,2.64f,.066f),.12f,face);
-            Box(Lead,door+v(s*.628f,.967f,.344f),v(1.23f,.191f,.03f));
-            Box(Amber,door+v(s*1.334f,1.30f,.321f),v(.044f,2.21f,.045f));
-            for(int i=0;i<4;i++)Stroke(Base,door+v(s*.25f,1.69f+i*.12f,.368f),door+v(s*.481f,1.69f+i*.12f,.368f),.016f);
+            Box(ExitSignal,door+v(s*1.066f,1.18f,.177f),v(.042f,1.96f,.039f));
+            Box(Marigold,door+v(s*.857f,.005f,1.05f),v(.062f,.01f,1.76f));
+            for(int i=0;i<6;i++)
+                Box(Lead,door+v(s*.563f,.69f+i*.107f,.184f),v(.67f,.041f,.041f));
         }
-        Label("运 送 层    ↓    B1",door+v(0,2.716f,.332f),face,2.11f,.132f);
-        Anchor("lift",door+v(-1.493f,1.24f,.461f));
-        Plate(Coal,door+v(-1.493f,1.24f,.37f),v(.29f,.53f,.14f),.09f,face);
-        Label("▼",door+v(-1.493f,1.24f,.458f),face,.21f,.149f,0xFFD280);
+        Label("收容机停靠位",door+v(0,2.54f,.125f),face,1.56f,GuideSize,Print);
         Pool(v(4.63f,2.74f,-.58f),0xACDAFA,5.5f,2.9f);
-        Bake("地下升降");
+        Bake("收容机停靠位");
     }
-    int PadColor()=>Emergency?Rust:Wall;
 
-    void Cubicle(int s,int end,int id)
+    void Cubicle(int id)
     {
-        float dz=end*7.1f;
-        float front=end==0?.6f:7.7f,opening=end==0?2.95f:9.65f;
-        float stop=end==0?7.7f:15.19f;
-        float glassZ=end==0?5.93f:13.14f;
+        int s=Side(id);
+        float dz=Offset(id),front=FirstBay+dz,stop=front+BayLength,opening=dz+2.95f;
         float gapL=opening-1.206f,gapR=opening+1.206f;
-        var side=Y(s*90);int accent=id==0?Amber:Emergency?Red:Mint;
+        var side=Y(s*90);int accent=id==0?Marigold:Staffed(id)?Trim:Rail;
         string digits=id==0?"—":ch==42&&id==3?"031":id.ToString("000");
         V F(float x,float y,float z)=>v(s*x,y,z);
         void Strip(int color,float x,float y,float z,float width,float h,float depth)=>
             Box(color,F(x,y,z),v(width,h,depth));
-        // Two distinct zones of collision, leaving the open centre aperture.
+        // Only the pre-epidemic archive film has an open door.
+        bool open=ch==42&&id==3;
+        if(!open)SealBay(s,id,opening,front,stop,gapR);
+        // Wall sections on each side of the service hatch.
         Solid(F(2.35f,1.78f,(front+gapL)*.5f),v(.224f,3.56f,gapL-front));
         Solid(F(2.35f,1.78f,(stop+gapR)*.5f),v(.194f,3.56f,stop-gapR));
         Strip(Rail,2.35f,1.80f,(gapL+front)*.5f,.22f,3.60f,gapL-front);
-        Strip(Base,2.35f,1.73f,(gapL+front)*.5f,.244f,3.46f,gapL-front-.10f);
-        Strip(Midnight,2.35f,3.22f,(front+stop)*.5f,.245f,.904f,stop-front);
+        Strip(Wall,2.35f,1.73f,(gapL+front)*.5f,.244f,3.46f,gapL-front-.025f);
+        Strip(Wall,2.35f,3.22f,(front+stop)*.5f,.245f,.904f,stop-front);
+        Strip(Dado,2.346f,.55f,(gapL+front)*.5f,.26f,1.1f,gapL-front);
+        Strip(Trim,2.21f,.068f,(gapL+front)*.5f,.04f,.136f,gapL-front);
+        Strip(Trim,2.169f,.90f,(gapL+front)*.5f,.093f,.131f,gapL-front-.14f);
+        // Wall-mounted hand rub, with a sight gauge and drip tray above the rail.
+        if(!open&&(Staffed(id)||id==1)){
+            V dispenser=F(2.196f,1.385f,(gapL+front)*.5f);
+            Plate(Trim,dispenser,v(.27f,.44f,.072f),.039f,side);
+            Plate(Ivory,dispenser-F(.075f,0,0),v(.236f,.399f,.141f),.054f,side);
+            Plate(Teal,dispenser-F(.152f,.031f,0),v(.041f,.156f,.013f),.02f,side);
+            Cross(Trim,dispenser+F(-.155f,.115f,0),.071f,side);
+            Box(Lead,dispenser+F(-.084f,-.213f,0),v(.097f,.041f,.109f));
+            Flat(Cold,dispenser+F(-.064f,-.32f,0),v(.234f,.024f,.249f),.04f);
+            Box(Steel,dispenser+F(.02f,-.246f,0),v(.04f,.132f,.114f));
+        }
         Strip(Steel,2.35f,2.76f,(front+stop)*.5f,.27f,.082f,stop-front);
         float w=stop-gapR;
-        glassZ=(gapR+stop)*.5f;
-        Strip(Teal,2.35f,.398f,glassZ,.206f,.786f,w);
-        Strip(Base,2.35f,2.62f,glassZ,.206f,.295f,w);
+        float glassZ=(gapR+stop)*.5f;
+        Strip(Dado,2.35f,.398f,glassZ,.206f,.786f,w);
+        Strip(Trim,2.226f,.068f,glassZ,.042f,.136f,w);
+        Strip(Wall,2.35f,2.62f,glassZ,.206f,.295f,w);
         Strip(Steel,2.35f,.837f,glassZ,.341f,.107f,w);
-        Strip(accent,2.196f,.703f,glassZ,.019f,.024f,w-.1f);
         // Deep rounded reveals and narrow glazing bead, with clear sight lines.
         Plate(Rail,F(2.35f,1.66f,glassZ),v(w,1.96f,.178f),.402f,side,.153f);
         Plate(Cold,F(2.35f,1.66f,glassZ),v(w-.205f,1.78f,.145f),.312f,side,.055f);
-        Glass(F(2.35f,1.66f,glassZ),side,w-.16f,1.83f);
+        if(open)Glass(F(2.35f,1.66f,glassZ),side,w-.16f,1.83f);
         for(int m=0;m<9;m++)
             Strip(Cold,2.326f,1.042f,glassZ+(m-4)*.149f,.037f,.036f,.066f);
         for(int m=-1;m<=1;m+=2){
             float edge=opening+m*1.222f;
             Strip(Base,2.35f,1.36f,edge,.315f,2.74f,.21f);
             Strip(Cold,2.35f,1.35f,edge-m*.089f,.343f,2.73f,.075f);
-            Strip(Soft,2.177f,1.614f,edge,.019f,1.903f,.032f);
-            Strip(Rust,2.35f,.45f,edge,.394f,.252f,.241f);
+            Strip(Trim,2.35f,.45f,edge,.352f,.252f,.208f);
         }
-        Strip(Lead,2.35f,2.565f,opening,.323f,.322f,2.32f);
-        Strip(accent,2.35f,2.385f,opening,.27f,.026f,2.211f);
-        Label(id==0?"旧 住 院 部    /    封 存":"隔 离 室    /    "+digits,F(2.139f,2.557f,opening),side,2.23f,.128f);
-        Label("中 央 走 廊",F(2.563f,2.557f,opening),side*Y(180),2f,.126f);
+        Strip(Wall,2.35f,2.565f,opening,.323f,.322f,2.32f);
+        Strip(accent,2.35f,2.395f,opening,.328f,.027f,2.211f);
+        Label(id==0?"旧住院部（封存）":digits+" 病室",F(2.175f,2.565f,opening),side,2.23f,PanelSize,Print);
+        Label("清洁走廊",F(2.526f,2.565f,opening),side*Y(180),2f,PanelSize,Print);
         Strip(Lead,2.341f,.01f,opening,.273f,.018f,2.33f);
         for(int i=-6;i<=6;i++)Strip(Steel,2.341f,.027f,opening+i*.144f,.163f,.009f,.063f);
 
         // Blade signs visible head-on down the long axis of the gallery.
         float blade=opening-.922f;
-        var sign=F(1.84f,2.224f,blade);
-        Plate(Lead,sign,v(.844f,.69f,.163f),.14f);
+        var sign=F(1.917f,2.292f,blade);
+        Plate(Rail,sign,v(.624f,.356f,.079f),.035f);
         foreach(int m in new[]{-1,1}){
-            V at=sign+V.forward*m*.089f;
-            Plate(Coal,at,v(.787f,.617f,.047f),.11f);
+            V at=sign+V.forward*m*.043f;
+            Plate(SignWhite,at,v(.60f,.329f,.013f),.025f);
             Q q=Y(m>0?180:0);
-            Label(id==0?"旧区":digits,at+v(0,.038f,m*.033f),q,.675f,.311f,id==0?0xFFB85A:0xDDDCCA);
-            Box(accent,at+v(0,-.218f,m*.024f),v(.462f,.018f,.016f));
+            Label(id==0?"旧区":digits,at+v(0,.014f,m*.014f),q,.535f,NumberSize,id==0?0x85451F:Print);
+            Box(accent,at+v(0,-.136f,m*.009f),v(.589f,.047f,.007f));
         }
-        V head=F(8.66f,1.66f,4.921f+dz);
-        Plate(Base,head,v(3.78f,2.796f,.391f),.592f,side);
-        Plate(Teal,head-F(.244f,0,0),v(3.50f,2.603f,.155f),.509f,side);
-        Plate(Cold,head-F(.329f,0,0),v(3.29f,2.401f,.041f),.431f,side,.043f);
-        Label(id==0?"停 用":digits,head+F(-.362f,.55f,0),side,2.2f,.494f);
-        Box(Lead,head+F(-.365f,-.04f,0),v(.121f,.211f,2.90f));
-        for(int i=-3;i<=3;i++){
-            V point=head+F(-.446f,-.029f,i*.322f);
-            Box(i%2==0?LightBlue:Steel,point,v(.048f,.094f,.108f));
+        // Wall-mounted bedhead services. Keep the area behind the patient's
+        // face clear, with a reading lamp above and paired medical gas outlets.
+        V head=F(8.76f,1.49f,4.921f+dz);
+        Plate(Dado,head,v(3.96f,2.98f,.18f),.055f,side);
+        Plate(Cold,head-F(.133f,0,0),v(3.33f,.282f,.119f),.034f,side);
+        Box(Trim,head+F(-.196f,-.105f,0),v(.01f,.02f,3.28f));
+        foreach(int d in new[]{-1,1}){
+            V sockets=head+F(-.205f,0,d*1.03f);
+            for(int i=0;i<2;i++){
+                V point=sockets+F(0,0,i*d*.18f);
+                Plate(Steel,point,v(.113f,.113f,.045f),.055f,side);
+                Plate(i==0?Trim:Marigold,point-F(.029f,0,0),v(.076f,.076f,.022f),.038f,side);
+                Plate(Coal,point-F(.045f,0,0),v(.036f,.036f,.012f),.018f,side);
+            }
         }
-        Light lamp=Pool(F(4.24f,2.651f,3.968f+dz),Day?0xFFE0B0:Emergency?0xF49773:0xB5D7F5,5.31f,Emergency?1.836f:3.28f);
-        if(Emergency||ch==6)alarms.Add((lamp,2.25f));
-        Pool(F(7.19f,2.478f,5.29f+dz),id==0?0x76C0FF:0xFFD09B,4.10f,id==0?1.17f:2.46f);
+        Box(Wall,head+F(-.192f,.924f,0),v(.226f,.114f,1.49f));
+        Box(Staffed(id)?LampWhite:Cold,head+F(-.22f,.855f,0),v(.168f,.029f,1.386f));
+        if(Staffed(id)){
+            Light lamp=Pool(F(4.24f,2.651f,3.968f+dz),Day?0xFFE0B0:0xF3F6F1,5.31f,3.18f);
+            if(ch==6)alarms.Add((lamp,2.25f));
+            Pool(F(7.19f,2.478f,5.29f+dz),0xFFD09B,4.10f,2.46f);
+        }else Pool(F(6.1f,2.85f,4.95f+dz),0xDBE9E4,4.6f,1.65f);
         Flat(Base,F(6.08f,3.446f,4.95f+dz),v(3.21f,.174f,1.11f),.44f);
-        Flat(LampWhite,F(6.08f,3.349f,4.95f+dz),v(2.89f,.059f,.79f),.377f,default,.147f);
+        Flat(Staffed(id)?LampWhite:Soft,F(6.08f,3.349f,4.95f+dz),v(2.89f,.059f,.79f),.377f,default,.147f);
         Bake("隔离舱 / "+digits);
 
         Bedstead(s,dz,id);
-        if(id>0){
-            V foot=id==17?v(3.54f,0,12.4f):F(5.4f,0,4.95f);
+        if(Staffed(id)){
+            V foot=open?F(5.4f,0,4.95f+dz):F(3.10f,0,WindowZ(id));
             Anchor("feet"+id,foot);
-            Anchor("p"+id,id==17?v(2.08f,1.32f,12.40f):foot+F(-.35f,1.318f,0));
-            if(id==17)Anchor("glass",v(2.08f,1.256f,12.75f));
-            Instrument(s,id,id==17?10.42f:3.41f);
+            Instrument(s,id,3.41f+dz);
         }
     }
 
@@ -612,7 +785,8 @@ public sealed class Ward : MonoBehaviour
                 Box(i==10?Teal:fabric,F(t,.949f+rise-hem*.5f,d*(.502f+.006f*Sin(i))),v(.117f,hem,.024f));
             }
         }
-        Label(id==0?"封存   11 Y":ch==42&&id==3?"031":id.ToString("000"),F(-1.17f,.91f,0),side,.761f,.117f);
+        Plate(SignWhite,F(-1.17f,.91f,0),v(.374f,.151f,.029f),.014f,side);
+        Label(id==0?"封存":ch==42&&id==3?"031":id.ToString("000"),F(-1.193f,.91f,0),side,.34f,DeviceSize,Print);
         // Suspended fluid and monitoring stand clear of the patient's face.
         V a=F(.724f,0,-.902f);
         Shade(a,.67f,.67f);
@@ -654,6 +828,24 @@ public sealed class Ward : MonoBehaviour
         V hook=F(-.202f,3.145f,-1.868f);
         Box(Steel,hook,v(2.945f,.047f,.057f));
         for(int k=-1;k<=1;k+=2)Stroke(Rail,hook+V.right*k,hook+V.right*k+Up*.48f,.037f);
+        Solid(hook+v(.604f*s,-1.567f,0),v(1.503f,3.12f,.126f));
+        // Keep the unused rooms furnished, but batch the hanging linen and
+        // vents with the bed instead of ticking 88 more moving curtains.
+        if(!Staffed(id)){
+            int folds=6+id%6;
+            for(int i=0;i<folds;i++){
+                V pleat=hook+v(s*(1.291f-i*.135f),-1.45f,0);
+                Q turn=Y(i%2==0?31:-31);
+                Box(i%2==0?Bed:Teal,pleat,v(.172f,2.79f,.023f),turn);
+                Box(Rail,pleat+Up*1.31f,v(.173f,.041f,.029f),turn);
+            }
+            V vent=F(1.52f,2.056f,1.84f);
+            Box(Lead,vent,v(.94f,.53f,.102f),side);
+            for(int i=-2;i<=2;i++)
+                Box(Steel,vent+v(-s*.06f,i*.09f,0),v(.84f,.027f,.063f),side);
+            Bake("备用病床 / "+id.ToString("000"));
+            return;
+        }
         Bake("病床 / "+id.ToString("000"));
         for(int i=0;i<11;i++){
             float a1=(i%2==0?31:-31)+Sin(4.5f*i)*3f;
@@ -666,23 +858,25 @@ public sealed class Ward : MonoBehaviour
             var curtain=Bake("摆帘",hook+v(s*(1.291f-i*.135f),0,0),q);
             curtains.Add((curtain,q));
         }
-        Solid(hook+v(.604f*s,-1.567f,0),v(1.503f,3.12f,.126f));
-        var fan=F(1.566f,2.056f,2.066f);
-        Plate(Coal,fan,v(.954f,.954f,.093f),.24f,side);
-        Plate(Rail,fan+v(-.087f*s,0,0),v(.917f,.917f,.103f),.445f,side,.052f);
+        var fan=F(1.566f,2.356f,2.066f);
+        Plate(Lead,fan,v(.914f,.914f,.093f),.06f,side);
+        Plate(Cold,fan+v(-.126f*s,0,0),v(.945f,.945f,.158f),.069f,side,.061f);
+        for(int slat=-5;slat<=5;slat++)
+            Box(Base,fan+v(-.194f*s,slat*.075f,0),v(.835f,.047f,.046f),side);
         Bake("换气罩");
         for(int i=0;i<5;i++){
             Q q=Q.Euler(0,0,i*72);
             Plate(Teal,q*v(.196f,0,0),v(.366f,.135f,.044f),.066f,q*Q.Euler(30,0,14));
         }
         Plate(Cold,V.zero,v(.149f,.149f,.081f),.074f);
-        fans.Add((Bake("排风叶",fan+v(-.103f*s,0,0),side),s*(id==0?24:135)));
+        fans.Add((Bake("排风叶",fan+v(-.103f*s,0,0),side),s*135));
     }
 
     void Instrument(int s,int id,float z)
     {
-        V p=v(s*5.09f,0,z);
-        Q q=Y(s*87f);
+        bool bedside=ch==8 && id==3;
+        V p=bedside?v(-5.78f,0,z+.56f):v(s*5.09f,0,z);
+        Q q=Y(bedside?97:s*87f);
         V A(float x,float y,float f)=>p+q*v(x,y,f);
         Solid(p+Up*.734f,v(1.00f,1.468f,.653f),q);
         Shade(p,1.925f,1.725f);
@@ -696,8 +890,8 @@ public sealed class Ward : MonoBehaviour
         Plate(Ivory,A(0,1.314f,.048f),v(1.029f,.766f,.432f),.172f,q);
         Plate(Coal,A(0,1.323f,-.173f),v(.933f,.663f,.054f),.14f,q);
         Plate(Dim|0x0B3037,A(0,1.323f,-.205f),v(.853f,.575f,.027f),.091f,q);
-        int c=Emergency?Red:Mint;
-        Label("IR   /   "+id.ToString("000"),A(-.129f,1.507f,-.234f),q,.517f,.084f);
+        int c=Mint;
+        Label(bedside?"0712":id.ToString("000")+" 床",A(-.129f,1.507f,-.234f),q,.517f,DeviceSize);
         Cross(c,A(.305f,1.499f,-.24f),.113f,q);
         // A legible two-channel trace on each physical treatment unit.
         int points=60;
@@ -710,68 +904,59 @@ public sealed class Ward : MonoBehaviour
         for(int k=0;k<6;k++)Box(k==5?Amber:Soft,A(.094f-k*.089f,1.113f,-.235f),v(.071f,.018f,.009f),q);
         for(int k=0;k<6;k++)Box(Midnight,A(0,.293f+.046f*k,-.307f),v(.553f,.026f,.051f),q);
         Plate(Base,A(0,.712f,-.317f),v(.691f,.217f,.057f),.052f,q);
-        Label("干 预 系 统",A(0,.712f,-.359f),q,.635f,.083f);
+        Label("干预系统",A(0,.712f,-.359f),q,.635f,DeviceSize,Print);
         for(int k=-1;k<=1;k++){
             V pos=A(.254f*k,.963f,-.302f);
             Flat(Lead,pos,v(.198f,.041f,.122f),.042f,q);
-            Flat(k==1?Amber:k==0?Cold:Teal,pos+Up*.022f,v(.146f,.044f,.103f),.022f,q);
+            if(bedside&&k==0)continue;
+            Flat(k==1&&!bedside?Amber:k>=0?Cold:Teal,pos+Up*.022f,v(.146f,.044f,.103f),.022f,q);
         }
-        Anchor("unit"+id,A(0,1.276f,-.294f));
+        Anchor("chair"+id,A(0,1.276f,-.294f));
         Bake("治疗机");
         Box(Soft,V.zero,v(.012f,.264f,.008f));
         var cursor=Bake("扫描",A(0,1.309f,-.247f),q);
         sweeps.Add((cursor,cursor.localPosition));
+        if(bedside){
+            Flat(Amber,V.zero,v(.146f,.044f,.103f),.022f);
+            anchors.Add("treatmentKey",Bake("启动键",A(0,.985f,-.302f),q));
+            Plate(Amber,V.zero,v(.346f,.032f,.014f),.013f);
+            anchors.Add("treatmentLamp",Bake("治疗指示灯",A(0,1.064f,-.246f),q));
+            Item("treatmentLamp").gameObject.SetActive(false);
+        }
         Pool(A(-.23f,1.523f,-.504f),0x7ADFFF,1.232f,.226f);
     }
 
 
     void WardEquipment()
     {
-        // Fuse panel, return bin and the old call button all sit at the
-        // structural breaks, not inside the clear glazing panels.
-        for(int i=0;i<3;i++){
-            int s=i==0?1:-1;
-            Q q=Y(s*90);
-            float z=i switch{0=>7.656f,1=>7.068f,_=>8.145f};
-            V at=v(s*2.111f,i==1?.686f:1.331f,z);
+        // The return bin and call button share the wall between the two bays.
+        for(int i=0;i<2;i++){
+            Q q=Y(-90);
+            V at=v(-2.111f,i==0?.686f:1.331f,Offset(0)+(i==0?-.032f:1.045f));
             V F(float x,float y,float f)=>at+q*v(x,y,f);
             if(i==0){
-                Anchor("power",F(0,-.032f,-.21f));
-                Solid(F(0,0,.014f),v(.826f,1.07f,.321f),q);
-                Plate(Lead,at,v(.826f,1.077f,.307f),.14f,q);
-                Plate(Base,F(0,0,-.165f),v(.746f,1.014f,.087f),.111f,q);
-                Plate(Copper,F(0,.277f,-.223f),v(.714f,.331f,.059f),.083f,q);
-                Label("应 急 电 源",F(0,.273f,-.268f),q,.685f,.114f);
-                Box(Coal,F(0,-.172f,-.223f),v(.613f,.451f,.071f),q);
-                for(int k=-1;k<=1;k++){
-                    Box(Rail,F(k*.175f,-.202f,-.262f),v(.103f,.309f,.034f),q);
-                    Box(k==0?Red:Cold,F(k*.175f,k==0?-.284f:-.113f,-.303f),v(.142f,.081f,.114f),q);
-                }
-                if(Emergency)alarms.Add((Pool(F(0,.3f,-.523f),0xFF4327,2.83f,1.02f),1.02f));
-            }else if(i==1){
                 Anchor("locker",F(0,.372f,-.39f));
                 Solid(at,v(.861f,1.292f,.613f),q);
                 Flat(Lead,at,v(.861f,1.293f,.652f),.178f,q);
                 Flat(Ivory,F(0,.443f,0),v(.913f,.467f,.699f),.179f,q);
                 Plate(Rust,F(0,.364f,-.347f),v(.769f,.182f,.046f),.076f,q);
                 Plate(Coal,F(0,.364f,-.372f),v(.703f,.116f,.027f),.041f,q);
-                Label("物品回收",F(0,.568f,-.37f),q,.686f,.092f,0x163B45);
+                Label("物品回收",F(0,.568f,-.37f),q,.686f,DeviceSize,Print);
                 Box(Amber,F(0,.175f,-.329f),v(.556f,.018f,.021f),q);
                 Cross(Steel,F(0,-.185f,-.329f),.239f,q);
                 Shade(F(0,-.685f,0),1.25f,1.82f);
             }else{
-                Anchor("bell",F(0,-.025f,-.181f));
                 Plate(Ivory,at,v(.412f,.647f,.184f),.126f,q);
                 Plate(Coal,F(0,-.076f,-.099f),v(.287f,.287f,.037f),.143f,q);
-                Plate(Red,F(0,-.076f,-.136f),v(.193f,.193f,.093f),.096f,q);
-                Label("呼 叫",F(0,.179f,-.11f),q,.341f,.08f,0x182A30);
-                alarms.Add((Pool(F(0,-.089f,-.278f),0xFF311F,1.67f,.62f),.62f));
+                Plate(Rust,F(0,-.076f,-.136f),v(.193f,.193f,.093f),.096f,q);
+                Label("呼叫",F(0,.179f,-.11f),q,.341f,DeviceSize,Print);
+                if(ch==6)alarms.Add((Pool(F(0,-.089f,-.278f),0xFF311F,1.67f,0),.62f));
             }
         }
         Bake("应急设备");
 
         // The old recorder can be hidden independently after it is collected.
-        V table=v(-5.33f,0,11.98f);
+        V table=v(-3.14f,0,WindowZ(0));
         Shade(table,1.69f,1.53f);
         Solid(table+Up*.478f,v(.851f,.955f,.693f));
         Flat(Steel,table+Up*.909f,v(.909f,.103f,.698f),.103f);
@@ -802,12 +987,12 @@ public sealed class Ward : MonoBehaviour
         anchors.Add("pad",Bake("备用褥垫",table+v(0,1.099f,.178f),Y(-4)));
         Pool(table+v(.37f,1.655f,.26f),0xFFB363,1.925f,1.54f);
 
-        V cabinet=v(-8.46f,0,9.623f);
+        V cabinet=v(-8.46f,0,Offset(0)+2.523f);
         var face=Y(-90);
         V Shelf(float x,float y,float z)=>cabinet+face*v(x,y,z);
         Solid(cabinet+Up*.965f,v(.844f,1.927f,2.918f));
         Plate(Teal,cabinet+Up*.978f,v(2.919f,1.95f,.819f),.176f,face);
-        Label("住 院 档 案      /      转 存",Shelf(0,1.794f,-.425f),face,2.687f,.133f);
+        Label("住院病案柜",Shelf(0,1.794f,-.425f),face,2.687f,PanelSize);
         for(int i=0;i<5;i++)for(int j=-2;j<=2;j++){
             bool selected=i==3&&j==0;
             var p=Shelf(j*.539f,.239f+.309f*i,selected?-.566f:-.409f);
@@ -815,25 +1000,10 @@ public sealed class Ward : MonoBehaviour
             float d=selected?-.217f:-.053f;
             Box(selected?Amber:Steel,p+face*v(0,.046f,d),v(.244f,.049f,.052f),face);
             Box(Ivory,p+face*v(0,-.052f,d),v(.154f,.036f,.014f),face);
-            if(selected)Anchor("drawer",p+face*v(0,.017f,d-.038f));
+            if(selected)Anchor("sealedDrawer",p+face*v(0,.017f,d-.038f));
         }
         Pool(Shelf(0,2.18f,-1.15f),0x88D8FF,2.771f,1.423f);
         Bake("病案柜");
-        // A raised tread and a physical receiver on the corridor side of 017.
-        V wall=v(2.116f,0,11.614f);
-        Q rot=Y(90);
-        Plate(Cold,wall+Up*1.161f,v(.283f,.588f,.156f),.091f,rot);
-        Plate(Lead,wall+v(-.107f,1.188f,0),v(.191f,.475f,.122f),.085f,rot);
-        for(int d=-1;d<=1;d+=2)
-            Plate(Coal,wall+v(-.168f,1.195f+d*.193f,0),v(.214f,.152f,.109f),.069f,rot);
-        Box(Mint,wall+v(-.169f,.942f,0),v(.018f,.016f,.122f));
-        for(int i=0;i<17;i++){
-            float a=.21f+i*.67f;
-            V point=wall+v(-.093f,.885f-.012f*i,.067f*Sin(a));
-            Stroke(Lead,point,wall+v(-.097f,.873f-.012f*i,.067f*Sin(a+.67f)),.012f);
-        }
-        Label("017   /   通话",v(2.13f,.578f,12.41f),rot,1.43f,.102f);
-        Bake("通话器");
     }
 
     void LateUpdate()
@@ -859,11 +1029,8 @@ public sealed class Ward : MonoBehaviour
             var (l,p)=alarms[i];
             float pulse=.5f+.5f*Sin(t*3.48f-i*1.53f);
             if(ch==6){
-                if(scan!=1)continue;
+                if(!LockedDown)continue;
                 l.color=new Color(1,.055f,.02f);l.intensity=p*(.75f+pulse);
-            }else if(Emergency&&scan>=0){
-                l.color=scan==1?new Color(1,.11f,.055f):new Color(.25f,.77f,.9f);
-                l.intensity=p*(scan==1?1.85f:.64f);
             }else l.intensity=p*(.48f+.71f*pulse+.10f*Sin(t*14.55f));
         }
         if(!cameraBelow)return;
@@ -876,7 +1043,7 @@ public sealed class Ward : MonoBehaviour
         cameraBelow.aspect=eye.aspect;
         cameraBelow.fieldOfView=Min(121,eye.fieldOfView+6);
         cameraBelow.backgroundColor=eye.backgroundColor;
-        cameraBelow.nearClipPlane=.048f;cameraBelow.farClipPlane=65;
+        cameraBelow.nearClipPlane=.048f;cameraBelow.farClipPlane=EndZ+65;
         var source=eye.transform;
         cameraBelow.transform.SetPositionAndRotation(V.Reflect(source.position,Up)+Up*2*h,
             Q.LookRotation(V.Reflect(source.forward,Up),-V.Reflect(source.up,Up)));
@@ -885,6 +1052,8 @@ public sealed class Ward : MonoBehaviour
         cameraBelow.ResetProjectionMatrix();
         cameraBelow.projectionMatrix=cameraBelow.CalculateObliqueMatrix(new Vector4(normal.x,normal.y,normal.z,-V.Dot(normal,top)));
         mirror.SetMatrix("_MirrorVP",cameraBelow.projectionMatrix*view);
+        mirror.SetVector("_WardFinish",LockedDown?new Vector4(.245f,.084f,.064f,1):
+            Day?new Vector4(.33f,.325f,.257f,1):new Vector4(.188f,.228f,.216f,1));
         mirror.SetFloat("_RainClock",t*.24f);
     }
 }

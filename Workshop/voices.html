@@ -20,7 +20,7 @@ h2{margin:28px 0 6px;font:600 23px/1.4 SimSun,serif;letter-spacing:.09em}
 audio{width:43%;height:42px}label{font-size:14px;white-space:nowrap}input{accent-color:#7dbbb6}
 @media(max-width:700px){main,.dock{padding-left:16px;padding-right:16px}header{padding-top:26px}h1{font-size:34px}.line{grid-template-columns:28px 1fr auto}.line span{grid-row:2;grid-column:2/4}.time{display:none}.dock{flex-wrap:wrap;gap:8px}audio{width:100%;order:3}nav button{font-size:14px}.tools{gap:7px}select{max-width:48%}}
 </style></head><body>
-<main><header><div><small>INCUBATION　 /　夜班篇　 /　中文配音</small><h1>潜伏期</h1></div><div><p><!--voice-summary-->　·　离线试听</p><p>虚构角色由本机 Qwen3-TTS VoiceDesign 合成。按剧本顺序收录，含两种结局。</p></div></header>
+<main><header><div><small>INCUBATION　 /　夜班篇　 /　中文配音</small><h1>潜伏期</h1></div><div><p><!--voice-summary-->　·　离线试听</p><p>虚构角色由本机 Qwen3-TTS VoiceDesign 合成。按剧本顺序收录，包含分支对白与结局。</p></div></header>
 <nav id="chapters" aria-label="选择章节"></nav>
 <div class="tools"><select id="role" aria-label="选择角色"><option value="">全部角色</option></select>
 <select id="route" aria-label="选择查阅方式"><option value="">含撤回提示</option><option value="direct">直接查询</option></select>
@@ -31,7 +31,7 @@ audio{width:43%;height:42px}label{font-size:14px;white-space:nowrap}input{accent
 <script>
 const data=/*voice-bank*/[], $=id=>document.getElementById(id), player=$('player');
 const names=['全部','第一章','第二章','第三章','第四章','第五章','第六章','第七章','尾声'];
-const titles=['全部台词','夜班调令','两段录音','旧住院部','第七个孩子','墙的另一边','第三例干预','封锁','最后的复检'];
+const titles=['全部台词','夜班调令','一件外套','旧住院部','第七个孩子','墙的另一边','第三例干预','封锁','最后的复检'];
 const exclude={direct:new Set(['n725'])};
 
 let chapter=1, rows=[], queue=[], current=null;

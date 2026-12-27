@@ -1,17 +1,17 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using System.Collections;
 using V=UnityEngine.Vector3;
 using static UnityEngine.Mathf;
 
 public partial class RainGame {
-    bool scanning;
-    float scanAge,alarmFlash;
     string reel="";
-    V lastFeet;
-    bool redBeam=>scanning&&scanAge>=4.15f;
-    IEnumerator Talk(string id){
-        Cue cue=script[id];speaker=cue.role;subtitle=cue.text;
+    IEnumerator Talk(string id,bool thought=false){
+        Cue cue=script[id];speaker=thought?"我 · 心声":cue.role;subtitle=cue.text;
+        V start=autoTest&&thought?body.position:V.zero;
+        if(autoTest&&thought&&(!roaming||!freeLook||!motor.enabled||panel!=""||popup!="")){
+            LogCheck("BREACH IMMOBILE "+id);FinishTest(3);yield break;
+        }
         float len=dialogue.ContainsKey(id)?PlaySpeech(id):0;
         if(len==0)LogCheck("MISSING "+id);
         if(she && she.gameObject.activeInHierarchy && (cue.role=="003"||cue.role=="009"||cue.role=="017"||cue.role=="样本 B")&&!frozen)
@@ -20,9 +20,47 @@ public partial class RainGame {
         if(frozen&&autoTest&&!soundCheck)yield return Shot(id=="n810"?"08_Call":"08_Reply");
         for(float t=0;t<wait||IsSpeaking;t+=Time.deltaTime){
             yield return null;
+            if(thought&&!roaming)break; // A new interaction takes over the audio channel.
             if(!paused&&!frozen&&!autoTest&&t>.53f&&KeyDown(Key.Space))break;
         }
-        subtitle=speaker="";StopSpeech();if(!frozen)yield return Sec(.29f);
+        if(autoTest&&thought)TraceRehearsal($"THOUGHT {id} moved={Dist(start,body.position):F2}");
+        subtitle=speaker="";StopSpeech();if(!frozen&&(!thought||roaming))yield return Sec(.29f);
+    }
+    // A close-up remains framed until the player takes control. Never move
+    // the character behind a modal page or while an intercom call is live.
+    IEnumerator Reflect(params int[] lines){
+        Free(true);
+        framedThought=readingSignOut||V.Distance(body.position+Up*eyes,lens.position)>.1f;
+        foreach(int number in lines){
+            if(autoTest&&number==619)StartCoroutine(Shot("05_Sleeve"));
+            if(number==618){yield return Shot("05_Sentinel");yield return Sec(1.1f);}
+            yield return Talk("n"+number,thought:true);
+        }
+        Free(false);
+    }
+    // Put the destination in the world before the first word. Reaching it
+    // does nothing by itself. Choosing it ends the remaining inner speech.
+    bool walkingThought;
+    IEnumerator WalkTo(string id,string taskText,string action,float seconds,float reach,params int[] lines){
+        walkingThought=true;
+        var arrival=StartCoroutine(Go(id,taskText,action,seconds,reach));
+        bool knocked=false;
+        foreach(int n in lines){
+            if(!roaming)break;
+            if(n==126){
+                Sfx("knock",.75f);knocked=true;
+                yield return Sec(.42f);
+                if(!roaming)break;
+            }
+            if(autoTest){
+                string shot=n switch{131=>"01_Contract",126=>"01_Duty",233=>"02_Thought",_=>null};
+                if(shot!=null)StartCoroutine(Shot(shot));
+            }
+            yield return Talk("n"+n,thought:true);
+        }
+        walkingThought=false;
+        yield return arrival;
+        if(id=="p3"&&!knocked)Sfx("knock",.75f);
     }
     IEnumerator Say(int first,int last=0){
         for(int i=first;i<=Max(first,last);i++)yield return Talk("n"+i);
@@ -33,97 +71,125 @@ public partial class RainGame {
         she.transform.SetPositionAndRotation(W.P("feet"+(n==2?3:n)),Quaternion.Euler(0,n==3||n==2?90:-90,0));
         W.Ground(she.transform);she.Pose("stand",lens);she.Emotion(face);
     }
-    IEnumerator CloseUp(int id,float sec=.68f,float fov=36){
-        V p=id==17?v(1.08f,1.5f,12.11f):v(id==9?3.7f:-3.7f,1.56f,4.67f);
-        yield return Dolly(p,she.Face.position-Up*.10f,id==17?fov-8:fov,sec);
+    int intercomBed;
+    void PatchCall(int id){
+        if(intercomBed==id)return;
+        intercomBed=id;
+        if(inWard&&room&&W)W.Patch(id==0?-1:id);
+        Sfx("switch",id==0?.24f:.45f);
+        LogCheck(id==0?"LINK OFF":"LINK "+id.ToString("000"));
+    }
+    V WindowEye(int id,float fov){
+        // Keep the edge of the pane in frame when changing focal length.
+        float back=Clamp(.517f/Tan(fov*Deg2Rad*.5f),1.28f,1.85f);
+        return v(Ward.Side(id)*(Ward.PaneX-back),1.535f,Ward.WindowZ(id)+Ward.Side(id)*.079f);
+    }
+    IEnumerator CloseUp(int id,float sec=.68f,float fov=39){
+        PatchCall(id);
+        var pos=WindowEye(id,fov);
+        yield return Dolly(pos,she.Face.position-Up*.105f,fov,sec);
+    }
+    IEnumerator EndCall(){
+        PatchCall(0);yield return Back();
+    }
+    void ShowCall(){
+        if(intercomBed==0||dark>=1)return;
+        // Let the person speaking stay in focus. The small meter follows
+        // actual audio on the patient line, not the doctor's microphone.
+        bool receiving=speech==intercomSpeech&&speech.clip;
+        Box(new Rect(60,58,280,51),"071921",.91f);
+        Box(new Rect(60,58,4,51),Mint);
+        Txt(new Rect(84,59,211,48),"对讲    "+intercomBed.ToString("000")+"    /    接通",20,Milk);
+        for(int i=0;i<5;i++){
+            float h=receiving?8+18*Abs(Sin(Time.time*10+i*1.29f)):4;
+            Box(new Rect(285+i*7,83-h*.5f,4,h),Mint);
+        }
     }
     IEnumerator Corridor(V feet,float facing,int patient=0,string face="calm",bool card=true,int render=-1){
         yield return Place("Ward",chapter!=8,false,render);
         if(chapter>2){W.Item("recorder").gameObject.SetActive(false);W.Item("pad").gameObject.SetActive(false);}
+        if(autoTest&&chapter==1){
+            if(!W.Sealed()){LogCheck("BREACH WALL");FinishTest(3);yield break;}
+            LogCheck($"BARRIER TEST {W.RoomCount} SEALED");
+        }
         if(patient>0)Patient(patient,face);
         Spawn(feet,facing);Free(false);yield return Reveal(card);
     }
+    const string TransferNote="今晚从北环综合门诊调到隔离层，接手三位病人。早上六点交班。";
+    const string RoutineNote="我出生的时候，整座城市就已经能自动运转了。从上学到工作，我的日子一直过得按部就班。";
     IEnumerator Dispatch(){
         yield return Place("Causeway",true);
         Frame(Ring.Point(3,-1)+Up*1.55f,Ring.Point(26)+Up*2,60);
         yield return Reveal();yield return Shot("01_Rain");yield return Say(101,102);
         Spawn(Ring.Point(3,-1),7);Notice("W A S D  移动    鼠标转向    Shift  跑步    右键  细看    空格  略过对白",7);
         yield return Go("dispenser","在连廊右侧领取夜班调令","取出调令",.6f,2.62f);
-        Sfx("paper");yield return Page("order");Note("我从北环调到这里。调度室驳回了我的回避申请，限我六点前完成三例干预。");Notice("按 Tab 可翻看随记和已读的信件。",5);
-        yield return Say(103);
-        yield return Go("gate","穿过连廊，前往第七环区传染病医院","刷卡入院",.72f,2.75f);
-        Sfx("slide");yield return Fade(1,.74f);
-        yield return Corridor(v(-.21f,0,-1.42f),8,0,"",false);
+        Sfx("paper");yield return Page("order");
+        Note(TransferNote);
+        var gate=StartCoroutine(Go("gate","穿过连廊，前往第七环区传染病医院","刷卡入院",.72f,2.75f));
+        yield return Talk("n115",thought:true);
+        if(autoTest)StartCoroutine(Shot("01_City"));
+        yield return Talk("n116",thought:true);
+        yield return Talk("n117",thought:true);
+        // Keep the explanation of attachment and the example together on
+        // the ward side of the reader, regardless of the player's pace.
+        int symptom=122;
+        while(symptom<=124&&used!="gate")yield return Talk("n"+symptom++,thought:true);
+        yield return gate;
+        Free(false);yield return Fade(1,.74f);
+        yield return Corridor(v(-.21f,0,-1.42f),8,3,"calm",false);
         yield return Shot("01_Ward");
-        yield return Go("entryScan","入口旁进行职工检测","贴上手腕",1.05f,2.4f);
+        if(autoTest)yield return GalleryViews();
+        Note(RoutineNote);
+        yield return WalkTo("entryScan","入口旁进行职工检测","贴上手腕",1.05f,2.4f,103,121);
         yield return OnDuty();
-        yield return Say(105);
-        yield return Go("station","到护士站查收交班记录","取走病区钥匙",.43f,2.5f);
-        yield return Page("roster");Note("夜里 01:40，停用的病房响了铃。003 一直要求开门。");
-        Sfx("knock",.78f);yield return Say(106);Sfx("ding",.84f);
-        yield return Go("bell","沿走廊向里，查看一直亮着的呼叫铃","切断呼叫",.5f,2.45f);
-        Sfx("switch");yield return Say(107);
-        yield return FocusOn(Loc("recorder"),43);yield return Say(108);
+        yield return Handover();
+        Notice("按 Tab 可翻看随记和已读的信件。",5);
+        var ward=new System.Collections.Generic.List<int>();
+        while(symptom<=124)ward.Add(symptom++);
+        ward.AddRange(new[]{127,128,129,130,131,125,126});
+        yield return WalkTo("p3","沿走廊去左侧的 003 观察窗，接诊第一位患者","接通 003 对讲",.46f,2.24f,ward.ToArray());
+        yield return CloseUp(3);
+        if(autoTest)StartCoroutine(Shot("01_Link"));
+        yield return Say(209);
+        Note("003 睡不着，请我帮他。窗下的分机里有他的录音。");
+        yield return EndCall();
     }
-    IEnumerator TwoTapes(){
-        yield return Corridor(v(-1.32f,0,8.45f),-42,3,"grief");
-        yield return Go("recorder","到停用病房里找声音的来源","掀开床垫",.8f,2.46f);
-        var pad=W.Item("pad");
-        Sfx("slide",.39f);
-        yield return Slide(pad,pad.position,pad.position+Up*.31f+V.left*.53f,.73f,.08f);
-        pad.gameObject.SetActive(false);
-        yield return Dolly(v(-4.67f,1.59f,11.38f),Loc("recorder")+Up*.045f,36,.86f);yield return Shot("02_Recorder");
-        Sfx("lid");yield return Say(201);yield return Page("tape");
-        Sfx("switch");yield return Say(202,203);Sfx("switch");
-        W.Item("recorder").gameObject.SetActive(false);
-        yield return Back();yield return Go("p3","把录音机带回 003 床边","询问录音的来历",0,2.33f);
-        yield return CloseUp(3);yield return Say(204,207);yield return Sec(1);yield return Say(208,211);
-        Note("003 的病源已确认。反复播放死者生前的一段录音。");
-        Note("003 要求保留录音。与治疗无关，不作答复。");
-        yield return Back();yield return Go("unit3","在床头仪器上播放第二段录音","播放  /  B 面",.52f,2.52f);
-        Sfx("switch");yield return CloseUp(3);yield return Say(212,214);
-        she.Emotion("smile");yield return Sec(.78f);yield return Shot("02_Smile");yield return Say(215,217);
-        Note("第二段录音同样能诱发反应。两段均可用于复检。");
+    const string CoatNote="她只说过一次冷，他却每隔四分钟就得听一遍。一个人的思想竟然能被另一个人完全占据。";
+    IEnumerator Consult003(bool resume){
+        // Exercise the chapter restart on the alternate rehearsal; keep the live visit continuous.
+        if(resume || (autoTest&&alternate)){
+            yield return Corridor(v(-.44f,0,Ward.WindowZ(3)),277,3);
+            yield return Shot("02_Resume003");
+        }
+        else {chapterCard=5.3f;CuePiano(-1);}
+        yield return Go("unit3","在 003 窗下的分机查看患者的录音","查看录音记录",.42f,2.52f);
+        Sfx("paper");yield return Page("tape");
+        yield return CloseUp(3);yield return Say(201);
+        Sfx("switch");she.Emotion("grief");yield return Say(202,203);
+        yield return Say(204,207);yield return Sec(1);yield return Say(208);
+        if(autoTest)StartCoroutine(Shot("02_Spouse"));
+        yield return Say(226,228);
+        if(autoTest)StartCoroutine(Shot("02_Coat"));
+        yield return Say(229);yield return Sec(.55f);
+        yield return Say(230);yield return Sec(.8f);yield return Say(210,211);
+        Note("003 说她是他的妻子。病区里就有外套，他却一直在想那天没亲手给她送去。");
+        // Close the microphone before the doctor's private reaction.
+        yield return EndCall();
+        Note(CoatNote);
+        yield return WalkTo("unit3","在窗下的分机查看 003 听录音时的反应","启动干预",.52f,2.52f,231,232,233);
         yield return Clinic("trace3");yield return Clinic("cure3");RegisterTreatment(3);
         she.Emotion("numb");yield return Sec(1.3f);yield return Say(218);
-        yield return Back();yield return Go("unit3","复检 003，按原顺序再次放音","播放原带",.6f,2.55f);
-        Sfx("switch");yield return CloseUp(3,.6f,31);yield return Say(202);yield return Sec(.64f);
-        Sfx("switch");yield return Say(212,217);yield return Shot("02_After");yield return Sec(1.4f);
+        yield return CloseUp(3,.6f,36);Sfx("switch");yield return Say(202,203);
+        yield return Shot("02_After");yield return Sec(1.4f);
         yield return Say(219,222);yield return Sec(.85f);yield return Say(223,224);
-        yield return Sec(.9f);yield return Say(225);
-        Note("003 复检阴性。事实复述无误。个人物品转回收处。");
-        Sfx("buzz",.65f);yield return Sec(.3f);
-    }
-    void PatrolTick(){
-        if(!scanning||!roaming)return;
-        bool was=redBeam;scanAge=Repeat(scanAge+Time.deltaTime,6.9f);
-        if(!was&&redBeam){
-            Sfx("buzz",.38f);lastFeet=body.position;
-            if(autoTest&&!shotTarget)StartCoroutine(Shot("03_Scan"));
-        }
-        W.scan=redBeam?1:0;
-        alarmFlash=Max(0,alarmFlash-Time.deltaTime);
-        if(redBeam&&Dist(lastFeet,body.position)>.37f){
-            lastFeet=body.position;
-            if(alarmFlash<=0){
-                Sfx("deny",.57f);alarmFlash=1.1f;errors++;
-                Notice("巡检发现移动，门禁复位。红光熄灭后再走。",2.6f);
-                Spawn(v(.12f,0,-.26f),4);lastFeet=body.position;scanAge=0;
-            }
-        }
-        distress=alarmFlash>0?.87f:redBeam?.54f:.24f;
+        PatchCall(0);yield return Sec(.9f);yield return Say(225);
+        Note("003 复检阴性。今晚他总算能睡个好觉了。转录副本交回收处。");
+        yield return Sec(.65f);
     }
     void NightHud(){
-        PursuitHud();
+        if(readingSignOut&&framedThought)DrawSignOut();
+        PursuitHud();if(task=="")ShowCall();
         if(mark=="back")DrawImprint();
-        if(scanning){
-            if(redBeam||alarmFlash>0)Fill("BA170E",alarmFlash>0?.39f:.22f);
-            float rest=redBeam?6.9f-scanAge:4.15f-scanAge;
-            string c=redBeam||rest<1?Red:Mint;
-            Box(new Rect(590,126,420,56),"071921",.9f);
-            Txt(new Rect(590,125,420,52),(redBeam?"停 步     /     扫描中    ":"通 行     /     下次扫描    ")+rest.ToString("0.0")+" s",23,c,Mid);
-            Box(new Rect(590,179,420*rest/(redBeam?2.75f:4.15f),4),c);
-        }
         if(film){
             Fill("876B40",.078f);
             for(int i=48;i<855;i+=6)Box(new Rect(0,i,1600,1),"00182A",.093f);
@@ -132,33 +198,36 @@ public partial class RainGame {
             Txt(new Rect(1140,80,380,65),"医研所   16 mm    ▷",20,Milk,Right);
         }
     }
-    IEnumerator Outage(){
-        yield return Corridor(v(.12f,0,-.26f),4);
-        yield return Say(301,302);
-        scanning=true;scanAge=3.01f;lastFeet=body.position;
-        yield return Shot("03_Alarm");
-        yield return Go("power","红灯停步，去走廊右侧接通应急电源","打开配电柜",.35f,2.3f);
-        scanning=false;StopPressure();yield return Clinic("fuse");Sfx("switch");
-        var p=body.position;p.y=0;yield return Fade(1,.42f);yield return Corridor(p,304,0,"",false,2);
-        Patient(9,"panic");she.transform.SetPositionAndRotation(v(-7.37f,0,9.62f),Quaternion.Euler(0,122,0));
-        Footfall(1,true,.61f,-.81f);yield return Say(303,304);
-        yield return Go("drawer","循声进入停用病房，找到 009","拉住最后一只抽屉",.75f,2.38f);
-        Sfx("slide");yield return Fade(1,.36f);
-        Frame(v(-6.05f,1.56f,8.92f),she.Face.position-Up*.097f,44);
-        yield return Fade(0,.52f);she.Emotion("calm");yield return Say(305,308);
-        Sfx("paper");yield return Page("receipts");yield return Say(309,313);
-        she.Emotion("smile");yield return Say(314);yield return Shot("03_Teacher");yield return Say(317);she.Emotion("calm");
-        Note("009 昨天才得知有人为她交了八年学费。两人从没见过。");
-        yield return Fade(1,.78f);she.transform.SetPositionAndRotation(W.P("feet9"),Quaternion.Euler(0,-90,0));
-        Spawn(v(-2.99f,0,9.62f),140);Free(false);yield return Fade(0,.75f);
-        yield return Go("unit9","回到 009 病房，分别测试两份凭证","接入读卡器",.58f,2.55f);
+    const string TeacherNote="009 昨天备课时才知道，学习机念的是一位病人写给她的信。昨晚失眠，想知道他出院后有没有收到下一期校刊。";
+    const string TeacherFollowUp="009 复检阴性。她答应两个学生，明早去看他们的画。";
+    IEnumerator ConsultTeacher(){
+        // 009 is across the corridor from 003. The patient stays at her window.
+        yield return Corridor(v(-.86f,0,Ward.WindowZ(9)-1.07f),69,9);
+        Sfx("ding",.52f);
+        if(autoTest)StartCoroutine(Shot("03_Window"));
+        yield return Go("p9","009 想找一位旧病人，去对面观察窗接诊","接通 009 对讲",.45f,2.36f);
+        yield return CloseUp(9);yield return Say(305,308);yield return Say(318);
+        if(autoTest)StartCoroutine(Shot("03_Yesterday"));
+        yield return Say(319,320);
+        yield return EndCall();
+        yield return Go("drawer","查看母校昨天送来的画稿，查找写信的人","拉开 009 窗下的读档抽屉",.45f,2.47f);
+        Sfx("slide",.42f);yield return FocusOn(Loc("drawer"),42);
+        Sfx("paper");yield return Page("receipts");
+        yield return CloseUp(9);yield return Say(309,313);
+        yield return Say(321);
+        she.Emotion("smile");
+        if(autoTest)StartCoroutine(Shot("03_Teacher"));
+        yield return Say(314);yield return Say(317);she.Emotion("calm");
+        Note(TeacherNote);
+        yield return EndCall();
+        yield return Go("unit9","在窗下的分机比对读者来信和签收回执","接入读卡器",.58f,2.55f);
         yield return Clinic("trace9");Sfx("ding");yield return Say(315);
         Note("009 号确诊。反应时面带笑容，仍按阳性处理。");
-        yield return Go("p9","向 009 确认她本人的意愿","征询患者意愿",0,2.49f);
-        yield return CloseUp(9);yield return Say(501,502);yield return Back();
-        yield return Go("unit9","完成 009 要求的干预","开启干预仪",.62f,2.5f);
+        yield return Go("p9","向 009 确认她本人的意愿","接通 009 对讲",.39f,2.38f);
+        yield return CloseUp(9);yield return Say(501,502);yield return EndCall();
+        yield return Go("unit9","在玻璃外为 009 执行干预","启动远程干预",.62f,2.5f);
         yield return Clinic("cure9");RegisterTreatment(9);she.Emotion("numb");
-        yield return CloseUp(9);yield return Say(503);yield return Sec(1.1f);
-        Note("009 复检阴性。具备复工条件，转出。");
+        yield return CloseUp(9);yield return Say(503);yield return Sec(1.1f);PatchCall(0);
+        Note(TeacherFollowUp);
     }
 }

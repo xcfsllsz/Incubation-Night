@@ -525,6 +525,7 @@ public sealed partial class Guardian : MonoBehaviour
         for(int sign=-1;sign<=1;sign+=2) {
             s.Stone(Skin,P(sign*114,-24,-8),P(20,34,19),9,5,Q.Euler(-15,0,0));
             s.Stone(Flush,P(sign*128,-23,-4),P(7,19,11));
+            if(attendant)continue;
             if(patient==0 || patient==17)s.Stone(0xBC844A,P(sign*121,-49,1),P(6,6,6));
             if(patient!=0 && patient!=17)continue;
             for(int k=0;k<5;k++) {
@@ -535,7 +536,8 @@ public sealed partial class Guardian : MonoBehaviour
             }
         }
         if(patient!=0)MatureDetails(s);
-        if(Male)SilverCrop(s);
+        if(attendant)CapAndMask(s);
+        else if(Male)SilverCrop(s);
         else if(patient==9)Spectacles(s);
         else {
         // Asymmetrical side part and a low looped bun.
@@ -573,7 +575,7 @@ public sealed partial class Guardian : MonoBehaviour
         s.Stone(Cocoa,P(-117,9,48),P(19,55,27),8,5,Q.Euler(29,0,-13));
         s.Stone(Cocoa,P(116,2,41),P(20,53,30),8,5,Q.Euler(12,15,-18));
         }
-        head=s.Finish(chest,patient==0?"栗色发髻":"住院 · 轮廓 "+patient,P(0,550,18));
+        head=s.Finish(chest,attendant?"夜班医护":patient==0?"栗色发髻":"住院 · 轮廓 "+patient,P(0,550,18));
 
         Face=Pivot(head,"目光",P(0,0,115));
         // The lashes close with each eyelid, while the brow stays independent.
@@ -718,14 +720,14 @@ public sealed partial class Guardian : MonoBehaviour
         return s.Finish(parent,"捏住纸边"+sign);
     }
 
-    static Transform Hand(Transform parent,int sign,bool child)
+    static Transform Hand(Transform parent,int sign,bool child,int paint=Skin)
     {
         var s=new Studio();
         if(child) {
             s.Lathe(0xB85831,11,.23f,(-367,62,55,0),(-190,50,47,0),(-38,42,40,0),(-8,40,37,0));
             s.Lathe(0xD78150,11,.24f,(-48,43,40,0),(-34,45,42,0),(-16,43,40,0),(-10,40,39,0));
         }
-        s.Lathe(Skin,10,.5f,(-19,24,22,0),(5,24,20,0),(41,38,20,1),(71,37,15,0),(83,31,13,1));
+        s.Lathe(paint,10,.5f,(-19,24,22,0),(5,24,20,0),(41,38,20,1),(71,37,15,0),(83,31,13,1));
         for(int f=0;f<4;f++) {
             float u=sign*(f-1.5f)*17;
             float spread=(child?.35f:.13f)*u;
@@ -733,16 +735,16 @@ public sealed partial class Guardian : MonoBehaviour
             V a=P(u,68,0), b=P(u+spread*.74f,76+len*.52f,3+f),
                 c=P(u+spread,76+len*.87f,child?15:14+f*2),d=P(u+spread,76+len,child?26:30+f*2);
             float w=f==3?7.9f:8.8f;
-            s.Stroke(Skin,a,b,w+1,w);
-            s.Stone(Skin,b,V.one*(w*.001f),7,4);
-            s.Stroke(Skin,b,c,w,w-.8f);
-            s.Stroke(Skin,c,d,w-.8f,w-1.6f);
-            s.Stone(Skin,d,V.one*((w-1.6f)*.001f),7,4);
+            s.Stroke(paint,a,b,w+1,w);
+            s.Stone(paint,b,V.one*(w*.001f),7,4);
+            s.Stroke(paint,b,c,w,w-.8f);
+            s.Stroke(paint,c,d,w-.8f,w-1.6f);
+            s.Stone(paint,d,V.one*((w-1.6f)*.001f),7,4);
         }
         V t=P(-sign*21,27,9),m=P(-sign*43,56,16),e=P(-sign*(child?59:45),87,35);
-        s.Stone(Skin,t,P(19,22,16));s.Stroke(Skin,t,m,16,12);
-        s.Stroke(Skin,m,e,12,9);s.Stone(Skin,e,P(9,10,9));
-        var wri=s.Finish(parent,child?"门边的小手":"指尖"+sign);
+        s.Stone(paint,t,P(19,22,16));s.Stroke(paint,t,m,16,12);
+        s.Stroke(paint,m,e,12,9);s.Stone(paint,e,P(9,10,9));
+        var wri=s.Finish(parent,child?"门边的小手":paint==Skin?"指尖"+sign:"医用手套"+sign);
         if(child) wri.localScale=V.one*.81f;
         return wri;
     }
@@ -817,6 +819,7 @@ public sealed partial class Guardian : MonoBehaviour
         chest.localPosition=new V(.009f*stride,waist+.002f*breath+.012f*stride*stride,0);
         float lean=sit?4:bent?22-7*turning:cook?13:offer?7:dropping?9+17*down:walk?5:0;
         if(patient!=0)lean+=Posture();
+        if(attendant)lean+=8+8*armReach;
         float turn=bent?10+11*turning:walk?stride*5:0;
         chest.localRotation=Q.Euler(lean+.4f*breath,turn,walk?-stride*2:0);
 
@@ -892,6 +895,8 @@ public sealed partial class Guardian : MonoBehaviour
                 wrist=P(side*(159+29*Mathf.Cos(Time.time*2)),989+23*Mathf.Sin(Time.time*2+side),467);
                 palm=(Z-X*side*.55f-Y*.27f).normalized;
                 normal=-Y;
+            } else if(attendant) {
+                TreatingHands(side,breath,out wrist,out palm,out normal);
             } else if(patient!=0 && !walk) {
                 PatientHands(side,breath,out wrist,out palm,out normal);
             } else {

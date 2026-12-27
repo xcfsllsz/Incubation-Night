@@ -1,24 +1,30 @@
 """Build a short, spoiler-free offline gallery from our own Unity test captures."""
-import json,base64,sys
+import argparse,base64,json
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-shots=root/('Proof/Night-3.0' if '--parallel-player' in sys.argv else 'Proof')/'main/Proof'
+parser=argparse.ArgumentParser(description=__doc__)
+source=parser.add_mutually_exclusive_group()
+source.add_argument('--parallel-player',action='store_true')
+source.add_argument('--shots',type=Path,help='Directory with the main rehearsal screenshots')
+args=parser.parse_args()
+shots=args.shots or root/('Proof/Night-3.1' if args.parallel_player else 'Proof')/'main/Proof'
 res=root/'Assets/Resources'
 def data(path,kind):
     return 'data:'+kind+';base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
 script={c['id']:c for c in json.loads((res/'Cues.json').read_text(encoding='utf-8-sig'))['lines']}
 titles=[
     ('01_Rain','第七个雨天','n101'),
-    ('01_Ward','入院问询','n109'),
-    ('UI_roster','夹在交班簿里的钥匙','n106'),
-    ('02_Recorder','十一年前的空病房','n201'),
-    ('02_Smile','第二段录音','n210'),
-    ('UI_trace3','反应轨迹比对','n211'),
-    ('03_Scan','断电','n302'),
-    ('03_Teacher','最后一只抽屉','n304'),
-    ('UI_receipts','学校寄来的信','n308'),
-    ('04_Recognition','最后一位患者','n504'),
-    ('05_Wardrobe','柜子里的冬衣','n602'),
+    ('01_City','连廊上的心声','n116'),
+    ('01_Baseline','夜班报到','n104'),
+    ('01_Link','003 观察窗','n209'),
+    ('UI_tape','003 号床交班记录','n201'),
+    ('02_Coat','003 惦记的那件外套','n229'),
+    ('UI_trace3','窗边分机 · 反应比对','n211'),
+    ('03_Yesterday','009 昨天备课时的发现','n319'),
+    ('UI_receipts','夹在画稿里的八封信','n318'),
+    ('03_Teacher','009 观察窗','n314'),
+    ('04_Recognition','017 观察窗','n504'),
+    ('05_Keepsakes','铁盒里的画和红外套','n602'),
     ('07_Unit','政府收容机','n733')]
 pages=[]
 for id,label,n in titles:

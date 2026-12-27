@@ -21,7 +21,6 @@ public partial class RainGame {
         "supply"=>H.P("parcel"),
         "entry"=>H.P(id)+V.forward*.22f,
         "closet"=>H.P(id)+V.forward*.52f,
-        "drawer"=>H.P(id)+V.right*.37f,
         "history" or "caseA" or "caseB" or "verify"=>room.vault.P(id),
         _=>H.P(id)
     };
@@ -37,6 +36,12 @@ public partial class RainGame {
             if(timeLeft>0){timeLeft-=Time.deltaTime;if(timeLeft<=0){timeLeft=0;used="timeout";}}
         }
         LogCheck("USE "+used);Free(false);testVelocity=V.zero;
+        // Keep footsteps and the current sentence going while the reader
+        // clears the door. Don't leave the swipe target active a second time.
+        if(used=="gate"){
+            Sfx("slide");Free(true);
+            Notice("已通过入院门禁",2);
+        }
     }
     bool Visible(Focus f){
         V ray=f.at-lens.position;
@@ -58,6 +63,7 @@ public partial class RainGame {
         chosen=best;
         prompt=best==null?"":(best.seconds>0?"按住  E   ":"E   ")+best.verb;
         if(best==null)return;
+        if(walkingThought)prompt+="（略过心声）";
         bool scripted=autoTest&&TestUse(best);
         if(best.seconds>0)fill=(holding||scripted)?Clamp01(fill+Time.deltaTime/best.seconds):0;
         if(best.seconds>0?fill>=1:press||scripted){used=best.id;fill=0;Sfx("button",.22f);}

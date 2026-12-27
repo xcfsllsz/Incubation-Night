@@ -367,19 +367,29 @@ public class House : MonoBehaviour
             Begin(side==-1?"wax":"reply",v(-1.5f+side*.083f,.902f,.28f),side*90);
             B(O,v(.63f,1.304f,.023f),"62878A",.011f);
             B(F*.013f,v(.58f,1.24f,.009f),"708F8C",.004f);
-            for(int i=0;i<6;i++) B(v(-.219f,-.418f+.086f*i,.02f),v(.083f,.006f,.002f),bronze);
-            for(int i=0;i<(side==-1?2:1);i++){
-                V c=v(i*.107f-.037f,.038f,.022f);
-                for(int k=0;k<17;k++){
-                    float a=2*PI*k/17,b=2*PI*(k+1)/17;
-                    Rod(c+v(.04f*Cos(a),.044f*Sin(a),0),c+v(.04f*Cos(b),.044f*Sin(b),0),.0042f,side==-1?"!F0A447":"!FBD5AB",5);
-                }
+            for(int i=0;i<10;i++){
+                float y=-.455f+.10f*i;
+                B(v(-.244f,y,.019f),v(i%5==0?.074f:.044f,.0028f,.001f),"956849");
             }
-            if(side==-1){
-                for(int j=0;j<5;j++) {
-                    float a=PI*.5f+4*PI*j/5,b=a+PI*.8f;
-                    V t=v(-.04f,.265f,.021f);
-                    Rod(t+v(.068f*Cos(a),.068f*Sin(a),0),t+v(.068f*Cos(b),.068f*Sin(b),0),.005f,"!ED9D38",6);
+            // Exposed primer and worn paint at knuckle height on both sides.
+            for(int i=0;i<(side==-1?2:1);i++){
+                V c=v(side<0?i*.109f-.052f:.006f,.035f+i*.012f,.019f);
+                float phase=1.91f*i+side*.9f;
+                V Rim(int k){
+                    float a=k*PI/16;
+                    float r=.037f+.0024f*Sin(5*a+phase)+.002f*Sin(13*a-phase)+.0017f*Cos(3*a);
+                    return v(r*Cos(a),r*1.14f*Sin(a));
+                }
+                for(int k=0;k<32;k++){
+                    V a=Rim(k),b=Rim(k+1);
+                    Triangle(c,c+a,c+b,"D4BFA0",F);
+                    Triangle(c+F*.0004f,c+a*.84f+F*.0004f,c+b*.84f+F*.0004f,"B39777",F);
+                    if(k%3!=0)Rod(c+a,c+b,.00085f,k<16?"665743":"E1D0A5",4);
+                    if(k%4==1)Rod(c+a*1.16f,c+a*1.23f,.001f,"AD926C",4);
+                }
+                for(int k=-3;k<=3;k++){
+                    V p=c+v(Sin(k+phase)*.012f,k*.0054f,.001f);
+                    Rod(p-R*.007f,p+R*.006f+U*.002f,.00065f,"8C7156",4);
                 }
             }
             End();
@@ -628,31 +638,37 @@ public class House : MonoBehaviour
         Begin("tin",v(-5.14f,.18f,1.41f),-90);
         Motion("tinSlide",at,R*.593f,default,0,1.61f);
         B(v(0,-.118f,.14f),v(.67f,.059f,.44f),"946346",.024f);
-        B(v(0,-.015f,.14f),v(.663f,.245f,.43f),"396567",.029f);
-        B(v(0,.107f,.14f),v(.654f,.014f,.416f),bronze,.005f);
-        B(v(0,.116f,.14f),v(.626f,.015f,.392f),ink,.007f);
-        for(int i=0;i<6;i++)
-        {
-            V p=v(rand(-.12f,.12f),.126f+.0015f*i,rand(.064f,.19f));
-            Q q=ry(rand(-20,20));
-            // One sixth of the same drawing, torn along the wax marks.
-            Select("@");
-            V normal=U;
-            int corners=40;
-            int center=Pt(p,U,(i%3+.5f)/3,(1-i/3+.5f)/2);
-            for(int k=0;k<corners;k++) {
-                float t=k%10*.1f;
-                float x=k<10?t:k<20?1:k<30?1-t:0;
-                float z=k<10?0:k<20?t:k<30?1:1-t;
-                if(k%10!=0) {
-                    float fray=Sin(17.12f*k+6*i)*.037f;
-                    if((x==0&&i%3>0)||(x==1&&i%3<2))x+=fray;
-                    if((z==0&&i<3)||(z==1&&i>=3))z+=fray;
-                }
-                Pt(p+q*v((x-.5f)*.184f,0,(z-.5f)*.184f),normal,(i%3+x)/3,(1-i/3+z)/2);
-            }
-            for(int k=0;k<corners;k++)g.Face(center,center+1+(k+1)%corners,center+1+k);
+        // The drawing rests on the coat. Keep the cuff visible alongside it.
+        B(v(0,-.048f,.14f),v(.663f,.159f,.43f),"396567",.021f);
+        B(v(0,.034f,.14f),v(.631f,.012f,.398f),ink,.004f);
+        foreach(float side in new[]{-1f,1f}){
+            B(v(side*.322f,.071f,.14f),v(.019f,.09f,.43f),"396567",.006f);
+            B(v(0,.071f,.14f+side*.206f),v(.643f,.09f,.019f),"396567",.006f);
+            B(v(side*.322f,.116f,.14f),v(.019f,.006f,.43f),bronze,.002f);
+            B(v(0,.116f,.14f+side*.206f),v(.643f,.006f,.019f),bronze,.002f);
         }
+        B(v(0,.065f,.14f),v(.577f,.051f,.347f),"A3392A",.021f);
+        B(v(0,.09f,.14f),v(.567f,.034f,.341f),"CD5035",.016f);
+        B(v(.035f,.109f,.137f),v(.018f,.005f,.318f),"863124",.002f);
+        for(int j=0;j<4;j++)Rod(v(.035f,.111f,.02f+j*.071f),v(.035f,.118f,.02f+j*.071f),.009f,"D3A66B",12);
+        foreach(float side in new[]{-1f,1f})
+            B(v(.035f+side*.06f,.113f,.257f),v(.106f,.013f,.064f),"832F22",.006f,ry(-side*24));
+        Q sleeve=ry(16);
+        V cuff=v(.158f,.117f,.044f);
+        B(cuff+sleeve*v(0,0,.113f),v(.123f,.022f,.259f),"E46741",.011f,sleeve);
+        B(cuff,v(.126f,.024f,.056f),"933722",.009f,sleeve);
+        for(int j=-6;j<=6;j++){
+            V hem=cuff+sleeve*v(.008f*j,.0125f,.016f);
+            Rod(hem,hem+sleeve*v(.004f,0,.0007f),.0013f,"F4C98D",5);
+            V old=hem+sleeve*v(.002f,.0007f,.028f);
+            Rod(old,old+R*.0015f,.0011f,"78271E",4);
+        }
+        var box=at;
+        Mark("mendedCuff",cuff+U*.012f,0,box);
+        at=Mark("childDrawing",v(-.11f,.121f,.14f),-6,box);
+        B(O,v(.34f,.003f,.231f),paper,.001f);
+        Picture(U*.002f,.333f,.222f,rx(90));
+        at=box;
         for(int i=0;i<32;i++)
         {
             V p=v(rand(-.312f,.312f),rand(-.116f,.1f),-.0758f);
@@ -726,7 +742,7 @@ public class House : MonoBehaviour
         }
         Begin("art",v(-4.90f,.844f,4.04f));
         for(int i=0;i<3;i++)B(-U*.001f*i,v(.467f,.002f,.321f),paper,0,ry(8*i-6));
-        Picture(U*.0016f,.448f,.302f,ry(-6)*rx(90));
+        if(ch<4)Picture(U*.0016f,.448f,.302f,ry(-6)*rx(90));
         End();
         Chair(v(-5.73f,0,3.187f),-10,clay);
         Shade(transform,v(-5.73f,.006f,3.19f),1.49f,1.31f);
@@ -810,37 +826,7 @@ public class House : MonoBehaviour
             B(a-U*(.164f+height*.5f),v(.135f,height,.42f),wool[i],.055f,ry(rand(-2,2)));
             B(a+v(.009f,-.364f,-.20f),v(.099f,.348f,.042f),wool[i],.017f,rz(side*4));
         }
-        // The small winter coat faces the player. The mended cuff and school patch
-        // carry the visual emphasis without a glowing material or local spotlight.
-        V neck=v(0,.956f,-.184f);
-        Rod(neck+U*.184f,neck,.008f,brass);
-        B(neck-U*.349f,v(.394f,.616f,.144f),"D77443",.067f);
-        B(neck+v(0,-.322f,-.069f),v(.021f,.576f,.012f),"743D30",.005f);
-        B(neck+v(0,-.06f,-.044f),v(.228f,.116f,.143f),"643932",.052f);
-        for(int side=-1;side<=1;side+=2){
-            Q slope=rz(side*8);
-            V shoulder=neck+v(side*.184f,-.128f,-.013f);
-            Rod(neck,shoulder,.012f,bronze);
-            B(shoulder+slope*v(0,-.175f,0),v(.125f,.458f,.124f),"B95637",.056f,slope);
-            B(shoulder+slope*v(0,-.367f,0),v(.127f,.067f,.124f),"633931",.022f,slope);
-            if(side==1){
-                V hem=shoulder+slope*v(0,-.371f,-.063f);
-                for(int j=-2;j<=2;j++)Rod(hem+v(j*.011f,0,0),hem+v(j*.011f+.004f,.013f,0),.0015f,"D5A672",5);
-            }
-            B(neck+v(side*.067f,-.104f,-.106f),v(.121f,.079f,.044f),"C39261",.021f,rz(side*28));
-            B(neck+v(side*.108f,-.476f,-.078f),v(.112f,.102f,.019f),"B96139",.009f);
-            B(neck+v(side*.108f,-.429f,-.094f),v(.112f,.018f,.018f),"D17B42",.007f);
-        }
-        for(int b=0;b<4;b++){
-            V a=neck+v(.002f+rand(-.002f,.002f),-.193f-b*.114f,-.081f);
-            Rod(a,a-F*.015f,.014f,"C7A06A",12);
-        }
-        V patch=neck+v(-.108f,-.239f,-.08f);
-        Rod(patch,patch-F*.011f,.045f,"364C57",15);
-        for(int i=0;i<5;i++){
-            float a=PI*.5f+4*PI*i/5,b=a+PI*.8f;
-            Rod(patch+v(.033f*Cos(a),.033f*Sin(a),-.013f),patch+v(.033f*Cos(b),.033f*Sin(b),-.013f),.0025f,"D6A769",6);
-        }
+        // The child's winter coat is packed in the tin under the bed.
         for(int i=0;i<6;i++){
             B(v(-.669f,-.562f+i*.086f),v(.602f,.082f,.468f),i%3==0?"878176":aqua,.039f);
             B(v(.075f,-1.016f+i*.061f),v(1.721f,.061f,.6f),i%2==0?teal:deep,.018f);
@@ -923,11 +909,6 @@ public class House : MonoBehaviour
         B(-F*.08f,v(.422f,.036f,.068f),metal,.015f);
         B(v(0,-.071f,.31f),v(1.566f,.035f,.586f),bronze,.012f);
         for(int i=-1;i<=1;i+=2)B(v(i*.77f,0,.328f),v(.041f,.158f,.614f),teal,.011f);
-        Motion("drawer",at,-F*.477f);
-        at=Mark("note",v(0,-.047f,.247f),0,at);
-        B(v(0,.032f,0),v(.307f,.067f,.363f),bronze,.014f,ry(6));
-        B(v(0,.037f,-.013f),v(.294f,.049f,.343f),paper,.009f,ry(6));
-        B(v(.069f,.068f,0),v(.011f,.007f,.369f),clay,0,ry(6));
         End();
         V bed=v(-4.115f,0,-1.458f);
         B(bed+U*.29f,v(2.294f,.536f,1.32f),deep,.067f,default,true);
@@ -1017,27 +998,6 @@ public class House : MonoBehaviour
             LightAt(v(1.12f,1.94f,2.89f),3.1f,1.43f,"8CD3FF");
             LightAt(v(.022f,1.17f,1.625f),1.78f,.169f,"FFD8AA");
         }
-        Begin("crumbs",v(.596f,0,1.54f));
-        for(int i=0;i<94;i++)
-        {
-            float a=rand(0,2*PI),r=rand(.586f,2.008f);
-            V p=v(Sin(a)*r,(r<1.65f?.031f:.003f)+rand(0,.009f),Cos(a)*r);
-            if(p.z>1.49f || p.x>1.972f)continue;
-            Q q=ry(rand(0,360));
-            float w=rand(.034f,.157f),h=rand(.019f,.091f);
-            V l=p-q*R*w,m=p+q*F*h,k=p+q*R*w,n=p-q*F*h;
-            V t=p+U*rand(.001f,.021f);
-            string col=i%5==0?cream:paper;
-            Triangle(l,m,t,col,U); Triangle(m,k,t,col,U);Triangle(k,n,t,col,U);Triangle(n,l,t,col,U);
-            if(i%4==0)
-            {
-                Select("@");
-                float u=rand(.1f,.67f),v0=rand(.15f,.68f);
-                g.Face(Pt(l+U*.0007f,U,u,v0),Pt(m+U*.0007f,U,u+.17f,v0+.32f),Pt(t+U*.0007f,U,u+.15f,v0));
-            }
-        }
-        at.gameObject.SetActive(red||ch==7);
-        End();
         V table=v(1,.75f,-2.83f);
         Mark("table",table);
         B(table-U*.042f,v(1.764f,.092f,1.139f),"9E654C",.043f);
@@ -1243,10 +1203,6 @@ public class House : MonoBehaviour
             B(p,v(1.135f,.194f,.07f),teal,.028f);
             B(p-F*.055f,v(.37f,.036f,.037f),metal,.014f);
         }
-        Begin("scrap",v(2.86f,.846f,-5.081f),159);
-        B(O,v(.379f,.007f,.244f),paper);
-        Picture(U*.005f,.352f,.226f,rx(90));
-        at.gameObject.SetActive(false);
         Begin("notice",v(5.656f,1.423f,-5.37f),180);
         B(v(0,.019f,.044f),v(.674f,1.186f,.142f),teal,.064f);
         B(O,v(.539f,.729f,.098f),cream,.044f);

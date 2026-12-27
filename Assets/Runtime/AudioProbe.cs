@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.IO;
 using UnityEngine;
@@ -49,6 +49,7 @@ public partial class RainGame
 {
     // Track actual clips on the gameplay thread. The WAV's sample clock can
     // drift from wall time, particularly when running in a hidden window.
+    float pianoUnderSpeech;
     IEnumerator MixMarkers(AudioProbe probe)
     {
         AudioClip previous = null;
@@ -57,6 +58,8 @@ public partial class RainGame
             var current = speech.clip;
             if (current && previous != current)
                 TraceRehearsal($"MIX CUE {current.name} frame={probe.Frames} rate={current.frequency} samples={current.samples}");
+            if (current && current.name=="n101" && speech.isPlaying && speech.time>.75f && piano.isPlaying)
+                pianoUnderSpeech=piano.volume;
             previous = current;
             yield return null;
         }
@@ -68,22 +71,40 @@ public partial class RainGame
         yield return null;
         chapter = 1;
         night = inWard = true;
+        // The normal camera fades out of black during Reveal. This capture
+        // starts in a lit corridor without loading a scene or calling Reveal.
+        dark = 0;
         master = .85f;
         dialogueGain = 1;
+        musicGain = DefaultMusicGain;
         var monitor = StartCoroutine(MixMarkers(probe));
         LogCheck($"MIX BEGIN frame={probe.Frames}");
         Soundscape(true);
-        yield return Sec(1.6f);
+        yield return Sec(6.8f);
+        if (!piano.isPlaying || piano.timeSamples<=0 || piano.volume<.1f) {
+            Debug.LogError("Piano channel did not start");FinishTest(2);yield break;
+        }
+        TraceRehearsal($"PIANO bed={piano.volume:F3} sample={piano.timeSamples}");
         yield return Talk("n101");
+        if (pianoUnderSpeech<=0 || pianoUnderSpeech>=.09f){
+            Debug.LogError("Piano did not duck under speech");FinishTest(2);yield break;
+        }
+        TraceRehearsal($"PIANO dialogue={pianoUnderSpeech:F3}");
         yield return Talk("n103");
+        LogCheck($"WINDOWS IN frame={probe.Frames}");
+        foreach(var call in new[]{(3,"n209"),(9,"n306"),(17,"n704")}){
+            PatchCall(call.Item1);yield return Sec(.48f);
+            yield return Talk(call.Item2);PatchCall(0);yield return Sec(.45f);
+        }
+        LogCheck($"WINDOWS OUT frame={probe.Frames}");
         yield return Sec(.75f);
-        // Record the same permission dialogue, timing, ambience attenuation
-        // and lock sound as the playable route, without loading a patient file.
+        // Include the location warning and the player's confirmation.
         if (!alternate)
         {
             chapter = 7;
             inWard = false;
             inVault = true;
+            CuePiano(-1);
             yield return Sec(.9f);
             LogCheck($"AUDIO ARCHIVE START frame={probe.Frames}");
             yield return Sec(.45f);

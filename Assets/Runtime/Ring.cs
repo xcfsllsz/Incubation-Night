@@ -370,7 +370,7 @@ public class Ring : MonoBehaviour
             if(i>=34 && i<54) Rail(i+1,1);
         }
         Barrier(P(-3.2f,1.6f,0),new V(8.5f,3.6f,.26f),Bearing(-3.2f),"居住区气闸");
-        Barrier(P(98,1.6f,0),new V(8.5f,3.6f,.26f),Bearing(98),"档案库气闸");
+        Barrier(P(98,1.6f,0),new V(8.5f,3.6f,.26f),Bearing(98),"医院隔离入口");
         for(int i=-4;i<100;i+=2)
         {
             if(i>=34 && i<54)continue;
@@ -523,30 +523,106 @@ public class Ring : MonoBehaviour
         head.localPosition=Up(.722f);
         if(!robot)robot=head;
     }
-    void Airlock(float d,bool archive)
+    void Airlock(float d,bool hospital)
     {
-        Local(d,0,0,archive?180:0);
+        Local(d,0,0,hospital?180:0);
         Cube(new V(0,3.88f,-3),new V(13.2f,25,5.56f),Rib);
         Round(new V(0,2.07f,-.3f),new V(8.28f,5.16f,.79f),.8f,Steel);
         Round(new V(0,2.1f,.118f),new V(7.13f,4.83f,.25f),.65f,Dark);
-        Round(new V(0,1.76f,.24f),new V(3.82f,3.84f,.147f),.42f,archive?Ice:Amber,.5f);
+        Round(new V(0,1.76f,.24f),new V(3.82f,3.84f,.147f),.42f,hospital?0xFF472C:Amber,.5f);
         Round(new V(0,1.7f,.331f),new V(3.71f,3.83f,.131f),.36f,Teal);
         for(int k=-1;k<=1;k+=2)
         {
             Round(new V(k*.78f,1.501f,.438f),new V(1.5f,3.27f,.162f),.18f,0x668796);
-            Round(new V(k*.78f,2.011f,.531f),new V(1.13f,.782f,.15f),.166f,Black);
-            Panel(k*.78f,1.363f,.528f,1.507f,.084f,archive?Ice:Orange,.36f);
+            if(!hospital){
+                Round(new V(k*.78f,2.011f,.531f),new V(1.13f,.782f,.15f),.166f,Black);
+                Panel(k*.78f,1.363f,.528f,1.507f,.084f,Orange,.36f);
+            }
             Cube(new V(k*2.99f,2.391f,.377f),new V(.099f,3.79f,.135f),Amber,.86f);
         }
         Round(new V(0,3.954f,.292f),new V(4.12f,.57f,.5f),.21f,Steel);
-        for(int j=-4;j<=4;j++)
-            Panel(j*.407f,3.961f,.55f,.32f,.25f,archive?Ice:Amber,.47f);
-        if(archive)
+        if(hospital)
         {
+            IsolationSigns();
             Round(new V(0,1.243f,.698f),new V(.527f,.678f,.203f),.09f,Black);
             for(int j=-1;j<=1;j++)Panel(0,1.244f+j*.135f,.804f,.281f,.041f,Ice,.8f);
             Lamp(d-1.6f,2,0,new Color(.36f,.81f,1),5,2);
         }
+        else for(int j=-4;j<=4;j++)
+            Panel(j*.407f,3.961f,.55f,.32f,.25f,Amber,.47f);
+    }
+
+    // The door faces the walkway along local +Z. Printed signs use the opposite normal.
+    void IsolationSigns()
+    {
+        var font=Resources.Load<Font>("Slate");
+        var facing=basis*Yaw(180);
+        const int white=0xFAFAF2, ink=0x10191C, gold=0xFFC32C;
+        void Print(string s,float x,float y,float z,float w,float h,int c=white)
+            =>Ward.PrintSign(transform,font,s,X(new V(x,y,z)),facing,w,h,c);
+
+        // Hospital name above the lintel. The warning is lower, above the two leaves.
+        Round(new V(0,3.954f,.552f),new V(4.04f,.49f,.04f),.17f,0x10534C,.13f);
+        Panel(1.22f,3.954f,.58f,.27f,.087f,white,.16f);
+        Panel(1.22f,3.954f,.581f,.087f,.27f,white,.16f);
+        Print("第七环区传染病医院",-.19f,3.954f,.582f,2.36f,.25f);
+        Round(new V(0,2.92f,.547f),new V(3.42f,.60f,.14f),.055f,ink);
+        Panel(0,2.92f,.62f,3.32f,.50f,0xD82016,.22f);
+        Print("高危隔离区",0,2.92f,.626f,2.06f,.36f);
+        for(int k=-1;k<=1;k+=2)
+        {
+            for(int i=0;i<3;i++)
+                Cube(new V(k*(1.14f+i*.18f),2.92f,.626f),new V(.084f,.335f,.005f),white,.16f,Q.Euler(0,0,k*22));
+            // Separate markings on each leaf leave the centre reader unobstructed.
+            Round(new V(k*.78f,2.015f,.544f),new V(1.32f,.87f,.124f),.075f,ink);
+            // Tile the tape in one plane so each diagonal finishes flush at both edges.
+            const int bands=19;
+            V Edge(int i,float side)
+            {
+                float slant=i==0||i==bands?0:side*.033f;
+                return X(new V(k*.78f+1.49f*(i/(float)bands-.5f)+slant,1.363f+side*.0525f,.528f));
+            }
+            for(int i=0;i<bands;i++)
+            {
+                bool dark=i%2==1;
+                Face(Edge(i,-1),Edge(i+1,-1),Edge(i+1,1),Edge(i,1),
+                     basis*V.forward,dark?ink:gold,dark?0:.12f);
+            }
+        }
+        Biohazard(X(new V(.78f,2.015f,.615f)),facing);
+        Print("警惕感染",-.78f,2.18f,.615f,1.18f,.232f,gold);
+        Panel(-.78f,2.011f,.612f,1.1f,.014f,gold,.10f);
+        Print("无关人员禁止入内",-.78f,1.86f,.615f,1.2f,.14f);
+    }
+
+    // Slate has no biohazard glyph. Rasterise the three crescents and broken
+    // centre ring once, with mipmaps for the long, oblique approach in the rain.
+    void Biohazard(V position,Q facing)
+    {
+        const int n=256;
+        var pixels=new Color32[n*n];
+        Color32 black=new Color32(12,16,17,255), yellow=new Color32(255,193,29,255);
+        for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+        {
+            float u=(x+.5f)/n*2-1, v=(y+.5f)/n*2-1;
+            float edge=M.Max(-v-.83f,(v-.895f)*.5f+M.Abs(u)*.8660254f);
+            if(edge>0)continue;
+            u*=2f;v=(v+.24f)*2f;
+            float r2=u*u+v*v;
+            // Fold all three sectors onto the upward-facing lobe.
+            float a=M.Max(v,.8660254f*M.Abs(u)-.5f*v);
+            float across=M.Sqrt(M.Max(0,r2-a*a));
+            float outer=r2-.86f*a+.43f*.43f;
+            float inner=r2-1.16f*a+.58f*.58f;
+            bool arm=outer<.59f*.59f && inner>.412f*.412f && r2>.013f && across>(a>.6f?.057f:.027f);
+            bool ring=r2>.115f && r2<.213f && inner<.365f*.365f;
+            pixels[y*n+x]=arm||ring?black:yellow;
+        }
+        var symbol=new Texture2D(n,n,TextureFormat.RGBA32,true){name="生物危害",wrapMode=TextureWrapMode.Clamp};
+        symbol.SetPixels32(pixels);symbol.Apply(true,true);owned.Add(symbol);
+        var sign=Ward.Sign(transform,position,facing,.87f,.87f);
+        var image=sign.gameObject.AddComponent<UnityEngine.UI.RawImage>();
+        image.texture=symbol;image.raycastTarget=false;
     }
 
     void BuildVan()

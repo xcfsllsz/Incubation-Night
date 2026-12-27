@@ -26,31 +26,43 @@ public partial class RainGame {
         }while(answerOpen);
         blockInput=true;
     }
+    const string CheckInNote="01:36，刷腕带报到。入院检测阴性。";
     IEnumerator OnDuty(){
         BeginReview("intake");
-        yield return Say(109);yield return AwaitResponse(1);
-        reviewStep=2;yield return Say(110,111);yield return AwaitResponse(3);
-        Sfx("switch",.4f);reviewStep=4;yield return Say(112,113);
-        reviewStep=5;yield return Say(114);
-        reviewStep=6;Sfx("ding");yield return Say(104);
-        yield return Shot("01_Baseline");yield return AwaitResponse(6);
-        Note("入院检测阴性。工号 0712。已留存问询录音和腕带样本。");
+        Sfx("ding");
+        if(autoTest)StartCoroutine(Shot("01_Baseline"));
+        yield return Say(104);
+        Note(CheckInNote);
         CloseReview();
+    }
+    // These are observations from earlier admissions, not a diagnosis of all three patients.
+    const string OutbreakNote="胸闷、气短，血氧正常。微笑时眼角仍有清亮液体溢出。病毒引起的病理性依恋，严重时能压过求生本能。传播途径不明。";
+    const string GuardianNote="上周有个监护员冲回火场救孩子。我查过，他和那孩子的监护合同两年前就到期了。";
+    IEnumerator Handover(){
+        BeginReview("handover");
+        if(autoTest)StartCoroutine(Shot("01_Handover"));
+        yield return Say(105);
+        CloseReview();
+        Note(OutbreakNote);
+        Note(GuardianNote);
     }
     void RegisterTreatment(int bed){
         log.treated|=bed switch{3=>1,9=>2,17=>4,_=>throw new System.ArgumentOutOfRangeException(nameof(bed))};
         LogCheck("TREATED "+bed.ToString("000"));
     }
+    void AddCopy(string key){
+        if(!log.copies.Contains(key))log.copies.Add(key);
+    }
     IEnumerator AccessArchive(){
-        bool retried=false,checkedIndex=false;
+        bool retried=false,checkedFile=false;
         for(;;){
-            if(!retried)yield return Go("history","档案台还认得你的工牌。查询这份被剪掉编号的病历","申请调阅 31 号原始病例",.78f,2.6f);
+            if(!retried)yield return Go("caseA","到左侧放映机，看看他们当年怎么治的","放入 031 号原片",.46f,2.6f);
             else {
-                var apply=Spot("history","重新申请调阅 31 号原始病例",.78f,2.6f);
-                var view=Spot("verify","复查匿名索引",.4f,2.6f);
-                yield return Seek("封存未解除。可重新申请，或在读卡器核对复测索引",
-                    autoTest&&alternate&&!checkedIndex?new[]{view,apply}:new[]{apply,view});
-                if(used=="verify"){checkedIndex=true;yield return Page("review");continue;}
+                var play=Spot("caseA","重新放入原片",.46f,2.6f);
+                var view=Spot("history","重看 017 的复检单",.32f,2.45f);
+                yield return Seek("左侧放映机可以重放原片，也可以回到出纸口核对复检单",
+                    autoTest&&alternate&&!checkedFile?new[]{view,play}:new[]{play,view});
+                if(used=="history"){checkedFile=true;Sfx("paper");yield return Page("found31");continue;}
             }
             yield return AskPermission(retried);
             if(!withdraw)break;
@@ -61,27 +73,25 @@ public partial class RainGame {
         yield return SignPermission();
     }
     IEnumerator AskPermission(bool retried){
-        yield return Say(718);
         BeginReview("clearance");withdrewOnce=retried;
-        yield return Sec(.82f);Sfx("switch",.33f);reviewStep=1;
-        yield return Say(719);reviewStep=2;yield return Say(720);
-        yield return Sec(.75f);reviewStep=3;yield return Say(721);
-        yield return Sec(1.55f);reviewStep=4;yield return Say(722);
-        yield return Sec(.65f);reviewStep=5;if(!soundCheck)yield return Shot("07_Consent");
+        Sfx("switch",.33f);yield return Say(721);
+        reviewStep=5;if(!soundCheck)yield return Shot("07_Consent");
         yield return AwaitResponse(5);
     }
     IEnumerator SignPermission(){
         LogCheck("ACCESS SIGNED");reviewStep=7;Sfx("switch",.47f);
-        yield return Say(723);yield return Sec(.62f);Sfx("lock",.88f);reviewStep=8;
-        yield return Sec(.5f);yield return Say(724);if(!soundCheck)yield return Shot("07_Signed");
-        if(!log.copies.Contains("consentCopy"))log.copies.Add("consentCopy");
-        Note("我以本班责任医师的身份，签署了 31 号高危档案查阅申请。");
-        yield return Sec(.85f);
-        // Keep the signed page in place until the cut to the 16mm record.
+        yield return Say(723);Sfx("lock",.88f);
+        if(!soundCheck)yield return Shot("07_Signed");
+        AddCopy("consentCopy");
+        Note("我放了原片。机器把我所在的阅览室报给了防疫署。");
+        yield return Sec(.48f);
     }
     void DrawReview(){
         switch(panel){
-        case "intake":case "outgoing":case "cleared":DrawWrist();break;
+        case "intake":DrawCheckIn();break;
+        case "outgoing":DrawExitScan();break;
+        case "signout":DrawSignOut();break;
+        case "handover":DrawHandover();break;
         case "found31":DrawFolder();break;
         case "imprint":
             Fill("061018",.978f);
@@ -103,80 +113,104 @@ public partial class RainGame {
         Line(208,164,1177,tint,.37f);
         Txt(new Rect(209,178,1070,77),title,39,Milk,Left,true);
     }
-    void DrawWrist(){
-        bool away=panel=="outgoing",clear=panel=="cleared",ready=reviewStep==6;
-        string c=away&&ready?Red:Mint;
-        ReviewFrame("职工检测    /    0712",clear?"干预后复检":away?"值班期间自动复检":"入院问询",clear?"06    /    00":away?"05    /    12":"01    /    36",c);
-        string a,b,d;
-        if(clear){a="复述录音     /     0712";b="妈妈，我爱你。";d="复述无误。未检出关联反应。";}
-        else if(away){a="入院问询录音    /    01:36";b="她在门口站了十一分钟。";d="入院留样     0712     阴性";}
-        else if(reviewStep<2){a="问询记录   /   01";b="和您共同生活时间最长的人";d="按档案中的关系作答。";}
-        else if(reviewStep<4){a="问询记录   /   02";b="监护合同结束的那一天";d="监护员     /     合同期七年";}
-        else {a="监护合同   /   末次考勤";b="19:00   合同终止      19:11   补签";d="经办人     /     被监护人本人";}
-        Txt(new Rect(210,287,680,42),a,21,Dust);
-        Txt(new Rect(210,348,691,76),b,31,Milk,Left,true);
-        Txt(new Rect(210,438,692,47),d,22,away?Mint:Dust);
-        Box(new Rect(937,231,450,262),away&&ready?"392428":"12313A");
-        Txt(new Rect(948,246,427,55),clear?"复检样本    /    0712":away?"当班样本    /    0712":"入院样本    /    0712",20,c,Mid);
-        Txt(new Rect(948,308,427,120),ready?away?"阳  性":"阴  性":away||reviewStep==5?"比对中":"待采样",ready?62:37,c,Mid,true);
-        Txt(new Rect(948,425,427,47),ready?clear?"准予复岗":away?"新增    /    工作人员":"样本已留存":"腕带已连接",19,Dust,Mid);
-        Line(209,538,1178);
-        if(answerOpen){
-            string label=reviewStep==1?"报告监护关系":reviewStep==3?"调取当天的签退记录":"确认阴性，进入病区";
-            if(Tap(new Rect(936,566,451,63),label,false,true)||!blockInput&&KeyDown(Key.Enter))answerOpen=false;
+    void DrawHandover(){
+        ReviewFrame("隔离层夜班    /    0712","近期病例摘录","01:36",Mint);
+        Txt(new Rect(944,187,441,62),"本班接诊    3 人     /     1 人转运中",21,Dust,Right);
+        const int height=66;
+        void Row(int index,string label,string value){
+            int y=260+index*height;
+            Line(209,y,1177,Dust,.21f);
+            Txt(new Rect(210,y,208,height),label,22,index==3?Mint:Dust);
+            Txt(new Rect(422,y,950,height),value,27,Milk,Left,true);
         }
-        Txt(new Rect(211,564,700,64),clear?"本班干预记录已由三例更正为四例。":away?"三例已完成      新增收容对象  0712":"本班责任医师     /     0712",21,Dust);
+        Row(0,"主诉","胸闷，气短。");
+        Row(1,"监测记录","静息时呼吸频率增快，血氧饱和度正常。");
+        Row(2,"查体所见","双眼可见清亮液体溢出，微笑时仍持续。");
+        Row(3,"行为表现","对特定个体产生病理性依恋。");
+        Line(209,524,1177,Dust,.21f);
+        Txt(new Rect(210,545,1175,74),"接诊时请使用观察窗对讲机，避免直接接触患者。",22,Rust);
+    }
+    void DrawCheckIn(){
+        Box(new Rect(427,290,746,188),"0E222C",.96f);
+        Box(new Rect(427,290,746,4),Mint);
+        Txt(new Rect(468,306,518,54),"隔离层夜班    /    0712",22,Dust);
+        Txt(new Rect(976,306,156,54),"01:36",22,Dust,Right);
+        Line(468,361,664,Dust,.26f);
+        Txt(new Rect(468,369,470,88),"腕带检测",31,Milk,Left,true);
+        Txt(new Rect(938,369,194,88),"阴  性",38,Mint,Right,true);
+    }
+    void DrawExitScan(){
+        // Keep the physical reader in view as its light changes.
+        bool locked=W.LockedDown;
+        string tint=locked?Red:Rust;
+        Box(new Rect(998,257,529,333),"0E222C",.96f);
+        Box(new Rect(998,257,529,5),tint);
+        Txt(new Rect(1034,276,456,52),"职工腕带    /    0712",23,Milk);
+        Line(1034,337,456,Dust,.32f);
+        Txt(new Rect(1034,345,308,56),"01:36    入区检测",23,Dust);
+        Txt(new Rect(1352,345,138,56),"阴  性",24,Mint,Right);
+        Txt(new Rect(1034,403,308,78),"05:12    离区复检",25,Milk);
+        Txt(new Rect(1340,403,150,78),locked?"阳  性":"检测中",locked?43:28,tint,Right,true);
+        Line(1034,494,456,Dust,.32f);
+        Txt(new Rect(1034,504,456,70),locked?"出口已锁定，请原地等候。":"请保持手腕贴合。",23,tint);
+    }
+
+    void DrawSignOut(){
+        if(!stationery)MakeStock();
+        Fill("061018",.9f);
+        Box(new Rect(371,151,878,458),"000409",.65f);
+        Box(new Rect(361,141,878,458),"F3E1BB",1,stationery);
+        Txt(new Rect(422,174,500,62),"分配中心　监护卡存根",31,printer,Left,true);
+        Txt(new Rect(920,185,257,46),"原住址　26–08",21,pencil,Right);
+        Line(422,246,755,printer,.68f);
+        Txt(new Rect(423,253,375,75),"监护员　017",24,printer);
+        Txt(new Rect(800,253,376,75),"儿童编号　0712",24,printer,Right);
+        Line(422,331,755,printer,.36f);
+        Txt(new Rect(423,339,385,87),"合同到期",23,printer);
+        Txt(new Rect(884,339,292,87),"19:00",36,printer,Right);
+        Line(422,433,755,printer,.24f);
+        Txt(new Rect(423,444,405,87),"签退　　0712 代签",25,pencil,Left,true);
+        Txt(new Rect(884,444,292,87),"19:11",36,pencil,Right,true);
+        Line(422,535,755,printer,.36f);
     }
     int revealedWords;
-    static readonly string[] pencilIds={"n611","n612","n613","n614","n705"};
+    static readonly string[] pencilIds={"n611","n612","n613"};
+    int pencilCount=-1;
+    System.Collections.Generic.List<string> pencilLines;
     void DrawImprint(){
         Fill("061018",.98f);
         Box(new Rect(427,100,762,509),"000409");
         Box(new Rect(418,91,762,509),"EADDBD",1,stationery);
         Box(new Rect(418,91,762,509),"FFFFFF",.06f,drawing);
-        // The folds of the six reassembled scraps run through the erased note.
-        for(int i=1;i<=2;i++){
-            Box(new Rect(416+i*254,91,2,509),"6A523A",.16f);
-            Box(new Rect(418+i*254,91,3,509),"FFFFFF",.4f);
+        if(pencilCount!=revealedWords){
+            string body="";
+            for(int i=0;i<revealedWords;i++)body+=script[pencilIds[i]].text;
+            pencilLines=Compose(body,27,612);
+            pencilCount=revealedWords;
         }
-        Box(new Rect(418,345,762,2),"6A523A",.14f);
-        Box(new Rect(418,347,762,3),"FFFFFF",.46f);
-        for(int i=0;i<revealedWords;i++){
-            int y=149+i*69+(i==4?31:0);
-            Txt(new Rect(496,y,622,62),script[pencilIds[i]].text,27,"424950",Left,true);
-        }
+        var letter=post["reverse"][0];
+        Txt(new Rect(496,137,622,62),letter.to,27,"424950",Left,true);
+        for(int i=0;i<pencilLines.Count;i++)
+            Txt(new Rect(496,197+i*61,622,62),pencilLines[i],27,"424950",Left,true);
+        if(revealedWords==pencilIds.Length)
+            Txt(new Rect(496,479,608,62),letter.signed,27,"424950",Right,true);
     }
     void DrawClearance(){
-        bool verified=reviewStep>=1,allowed=reviewStep>=2,warning=reviewStep>=3;
-        bool signed=reviewStep>=7,sealedAgain=reviewStep==6;
-        if(!stationery)MakeStock();
-        Fill("050D13",.982f);
-        Box(new Rect(348,67,934,590),"000309",.92f);
-        Box(new Rect(340,59,932,590),"6D5945",1,stationery);
-        Box(new Rect(334,51,932,590),"F2E5C9",1,stationery);
-        Txt(new Rect(414,87,640,63),"第三十一号病历调阅告知书",34,vermilion,Left,true);
-        string seal=sealedAgain?"封  存":reviewStep==8?"准  阅":signed?"签  署":"高  危";
-        Box(new Rect(1056,89,130,56),vermilion,.86f);
-        Box(new Rect(1059,92,124,50),"F4E5CF",1,stationery);
-        Txt(new Rect(1056,87,130,56),seal,26,vermilion,Mid,true);
-        Line(413,169,774,vermilion,.88f);Line(413,175,774,vermilion,.53f);
-        Txt(new Rect(414,195,782,61),verified?"0712 号医生，":"正在核验值班医师身份……",28,printer,Left,true);
-        if(allowed){
-            Txt(new Rect(414,256,782,57),"　　您尚未签退。根据异常复核条例，您有权",28,printer,Left,true);
-            Txt(new Rect(414,304,782,57),"调阅这份病历的原始影像和当年的诊断书。",28,printer,Left,true);
-        }
-        if(warning)Txt(new Rect(414,373,782,59),"　　查阅本档案，可能改变您本人的检测结果。",28,vermilion,Left,true);
-        if(reviewStep>=4){
-            string question=sealedAgain?"申请已撤回。档案仍在封存。":
-                reviewStep==8?"查阅登记生效。阅览室已落锁。":signed?"0712 号医生已签署。":"是否查询该高危档案？";
-            Txt(new Rect(414,455,782,64),"　　"+question,30,printer,Left,true);
-        }
-        Txt(new Rect(416,545,770,58),"医研所病案室",25,printer,Right,true);
-        if(allowed)Txt(new Rect(415,545,539,58),"签署后，系统会向防疫署回传阅览室位置。",19,vermilion,Left,true);
+        bool signed=reviewStep==7,sealedAgain=reviewStep==6;
+        ReviewFrame("病案室    /    原片放映","031 号　门诊影像","值班医师　0712",Rust);
+        Line(210,269,1175,Dust,.27f);
+        Txt(new Rect(211,287,175,52),"第一卷",22,Dust);
+        Txt(new Rect(406,287,860,52),"2031 年 1 月 4 日　　 初诊",26,Milk,Left,true);
+        Txt(new Rect(211,354,175,52),"第二卷",22,Dust);
+        Txt(new Rect(406,354,860,52),"2031 年 4 月 4 日　　 复诊",26,Milk,Left,true);
+        Line(210,432,1175,Dust,.27f);
+        string line=sealedAgain?"原片已退出。未发送位置。":signed?"已向防疫署发送位置。阅览室已落锁。":"放映原片将向防疫署上报这间阅览室的位置。";
+        Txt(new Rect(211,465,1174,70),line,29,sealedAgain?Dust:Rust,Left,true);
+        Txt(new Rect(211,548,1174,50),signed?"正在放映第一卷……":sealedAgain?"您可以重新放入原片。":"放映期间，阅览室将自动落锁。",22,Dust);
         if(reviewStep!=5)return;
         var cancel=new Rect(334,691,255,70);var sign=new Rect(604,691,662,70);
         bool wantCancel=autoTest&&alternate&&!withdrewOnce;
-        if(Turn(cancel,"撤回申请",wantCancel)&&answerOpen){
+        if(Turn(cancel,"先不放",wantCancel)&&answerOpen){
             withdraw=true;answerOpen=false;signature=0;return;
         }
         bool mouseOver=sign.Contains(pointer);
@@ -186,7 +220,7 @@ public partial class RainGame {
         if(autoTest&&alternate&&withdrewOnce&&panelAge>1.22f&&panelAge<1.94f)down=false;
         if(!down&&signature>0&&signature<1)LogCheck("SIGNATURE RESET");
         signature=down?Min(1,signature+Time.deltaTime/1.8f):0;
-        string label=down?"签署中，松开取消":"按住 E 或此处，以 0712 的身份签署";
+        string label=down?"确认中，松开取消":"按住 E 或此处，确认放映";
         Txt(sign,label,24,down||mouseOver?Rust:Milk,Mid,true);
         Line(sign.x+50,sign.yMax-2,sign.width-100,Milk,.35f);
         Box(new Rect(sign.x+50,sign.yMax-4,(sign.width-100)*signature,4),Rust);

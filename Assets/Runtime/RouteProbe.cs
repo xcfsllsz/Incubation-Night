@@ -10,11 +10,11 @@ using M = UnityEngine.Mathf;
 /// </summary>
 public static class RouteProbe
 {
-    public static List<V> Find(V from,V goal,float reach,bool street,bool inVault,CharacterController motor)
+    public static List<V> Find(V from,V goal,float reach,bool street,bool inVault,bool inWard,CharacterController motor)
     {
         Physics.SyncTransforms();
         from.y=0;
-        var search=new Search(from,goal,reach,street,inVault,motor);
+        var search=new Search(from,goal,reach,street,inVault,inWard,motor);
         var route=search.Plan(.048f,.14f);
         if(route==null) route=search.Plan(.012f,.04f);
         if(route==null)
@@ -40,13 +40,16 @@ public static class RouteProbe
         const QueryTriggerInteraction Ignore=QueryTriggerInteraction.Ignore;
         const int Mask=Physics.DefaultRaycastLayers;
 
-        public Search(V a,V b,float distance,bool outside,bool archive,CharacterController controller)
+        public Search(V a,V b,float distance,bool outside,bool archive,bool ward,CharacterController controller)
         {
             start=a;target=b;reach=distance;street=outside;motor=controller;
             step=street?.225f:.128f;
             float startX=a.x,startZ=a.z;
             float x0=archive?-9.48f:-6.99f,z0=archive?-3.2f:-5.49f;
             float x1=archive?9.48f:6.99f,z1=archive?15.72f:4.49f;
+            if(ward){
+                x0=-9;x1=9;z0=-3.2f;z1=Ward.EndZ;
+            }
             if(street)
             {
                 x0=-3.65f;x1=3.65f;z0=-3;z1=Ring.Length;

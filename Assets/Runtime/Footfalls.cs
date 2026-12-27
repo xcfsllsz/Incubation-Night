@@ -86,21 +86,22 @@ public partial class RainGame {
         if(autoTest)TraceRehearsal($"STEP {(adult?"adult":"child")} {clip.name} {source.volume:F3}");
     }
     void TrackWalk(float traveled,float dt,bool crouch){
-        if(dt<=0 || traveled<.10f*dt || traveled>dt*6+.05f){
+        if(dt<=0 || traveled<.10f*dt || traveled>dt*(SprintSpeed+.5f)+.05f){
             stationary+=dt;
             if(stationary>.22f)toStep=.20f;
             return;
         }
         stationary=0;
         float speed=traveled/dt;
-        bob+=traveled*4;
+        // Lengthen the stride at a sprint without speeding up the camera shake.
+        bob+=Min(speed,BobSpeedLimit)*dt*4;
         toStep-=traveled;
         if(toStep>0)return;
         float run=InverseLerp(2.35f,4.45f,speed);
         int floor=street?2:inVault||inWard||inTransit?1:0;
         float volume=crouch?.13f:Lerp(street?.325f:.28f,street?.415f:.35f,run);
         Footfall(floor,!fromBed,volume*Lerp(.48f,1,InverseLerp(.15f,1.15f,speed)),0);
-        float stride=crouch?.73f:Lerp(1.025f,1.26f,run);
+        float stride=crouch?.73f:Max(Lerp(1.025f,1.26f,run),speed/3.7f);
         toStep=Max(.12f,toStep+stride*Variation(.955f,1.045f));
     }
     void HearGuardian(Vector3 feet,float gain){

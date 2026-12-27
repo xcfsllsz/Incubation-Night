@@ -1,55 +1,57 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using static UnityEngine.Mathf;
 using V = UnityEngine.Vector3;
 
 public partial class RainGame {
-    // All three patients must have come off the machine before the
-    // doctor's wristband interrupts the same shift. The ward lights latch.
-    IEnumerator PositiveAlert(){
+    const string ExitNote="05:12，我在出口刷了腕带。三个病人都是阴性。阳性的是我。";
+    IEnumerator CheckOut(){
         if(log.treated!=7)throw new System.InvalidOperationException("Unfinished patient on the night shift");
+        // The doctor can feel unwell on the walk back. Only the reader at
+        // the clean-zone door can return a result and lock down the ward.
+        var scan=StartCoroutine(Go("exitScan","回到出口，在亮黄灯的「离区复检」机上刷腕带","贴上手腕",1.05f,1.65f));
+        yield return Talk("n730",thought:true);
+        yield return Sec(1.3f);
+        distress=.37f;if(roaming)yield return Talk("n731",thought:true);
+        yield return scan;
         BeginReview("outgoing");
-        Sfx("switch",.42f);yield return Sec(1.26f);reviewStep=6;
-        W.scan=1;distress=.72f;Sfx("deny",1);
+        Sfx("switch",.42f);
+        yield return Shot("06_ExitScan");
+        yield return Sec(1.26f);
+        W.LockExit();distress=.72f;Sfx("deny",1);
         LogCheck("WRIST POSITIVE");
-        yield return Say(809);yield return Shot("06_Positive");
-        CloseReview();
-        Sfx("buzz",1);Sfx("lock",.88f);yield return Sec(.53f);
-        yield return Say(732);yield return Say(733);
-        Note("三份复检单都是阴性。警报响的时候，我以为又有病人来了。红灯在我自己手上。");
-        yield return Shot("06_Lockdown");
+        yield return Sec(.32f);
+        Sfx("lock",.88f);Sfx("buzz",.75f);
+        LogCheck("WARD LOCKDOWN");
+        Note(ExitNote);
+        yield return WardEscape();
     }
 
-    // The creased filing jacket is the first time 031 becomes a physical object.
-    // The face of the card gives dates, never the name or original diagnosis.
+    // The two records share a phrase, but the doctors reached opposite decisions.
     void DrawFolder(){
         if(!stationery)MakeStock();
-        Fill("030D12",.93f);
-        Box(new Rect(405,154,835,581),"000104",.75f);
-        Box(new Rect(381,111,845,572),"B59974",1,stationery);
-        Box(new Rect(397,126,817,116),"F0DEBA",1,stationery);
-        Box(new Rect(374,71,258,88),"C7A57F",1,stationery);
-        Txt(new Rect(400,77,248,59),"内科　　留底",24,"534331",Left,true);
-        Box(new Rect(374,148,852,554),"D8B484",1,stationery);
-        Box(new Rect(383,159,7,536),"765837",.49f);
-        Box(new Rect(413,153,4,543),"805F42",.48f);
-        Box(new Rect(423,155,3,543),"FAE4B9",.56f);
-        Box(new Rect(502,221,635,344),"664B38",.4f);
-        Box(new Rect(497,215,635,344),"F5EBD4",1,stationery);
-        Line(540,296,546,vermilion,.74f);
-        Txt(new Rect(541,233,520,53),"第七环区传染病医院　　病案室",23,vermilion,Left,true);
-        Txt(new Rect(540,309,548,124),"0 3 1",78,printer,Mid,true);
-        Line(540,442,546,vermilion,.55f);
-        Txt(new Rect(540,455,548,69),"原片两卷，另附历次修订文件",25,printer,Mid,true);
-        Box(new Rect(1082,120,38,581),"852C23",.88f,stationery);
-        Line(1081,263,40,"D6935B",.8f);
-        Box(new Rect(476,550,714,38),"8E3229",1,stationery);
-        Box(new Rect(1055,519,93,95),"612720",1,stationery);
-        Box(new Rect(1061,525,81,83),"A6372B",1,stationery);
-        Txt(new Rect(1060,523,83,84),"封",42,"F6D9AC",Mid,true);
-        Txt(new Rect(483,612,626,55),"没有出库日期。这里本来只有十六和四十二。",23,"4B3627",Mid,true);
-        if(Turn(new Rect(468,765,664,67),"E    把封条上的编号贴近读卡器",true,PaperReady)||NextLeaf)dismissed=true;
+        Fill("030D12",.94f);
+        Box(new Rect(326,60,971,572),"000104",.78f);
+        Box(new Rect(307,45,984,567),"E7DDC7",1,stationery);
+        Box(new Rect(307,45,984,7),"326868");
+        Txt(new Rect(377,76,560,56),"隔离层　干预复检单",34,printer,Left,true);
+        Txt(new Rect(947,82,271,46),"本班医师　0712",22,pencil,Right,true);
+        Line(377,146,841,printer,.5f);
+        Txt(new Rect(377,165,350,56),"患者　017",27,printer,Left,true);
+        Txt(new Rect(724,165,494,56),"记忆完整　　复检阴性",27,"265B58",Right,true);
+        Txt(new Rect(377,226,856,48),"判定依据　　阴性对照影像　031 号 · 初诊",23,printer);
+        Box(new Rect(346,316,959,341),"000104",.7f);
+        Box(new Rect(334,301,961,343),"F2E1BE",1,stationery);
+        Box(new Rect(334,301,9,343),"A47D51");
+        Txt(new Rect(394,323,542,57),"附页　　031 号初诊病历摘录",27,printer,Left,true);
+        Txt(new Rect(950,324,271,54),"2031 年 1 月 4 日",22,pencil,Right);
+        Line(394,391,828,vermilion,.55f);
+        Txt(new Rect(394,407,838,54),"能认出妻子。询及两人相识的经过，复述无误。",26,printer);
+        Txt(new Rect(394,466,838,54),"自述见到妻子时，心里一点感觉也没有。",26,printer);
+        Txt(new Rect(394,550,837,53),"医嘱　　病情未见好转，继续住院治疗。",27,vermilion,Left,true);
+        if(panelAge<=0)return;
+        if(Turn(new Rect(468,745,664,70),"E    收起复检单",true,PaperReady)||NextLeaf)dismissed=true;
     }
 
     IEnumerator BlackCall(){
@@ -60,61 +62,28 @@ public partial class RainGame {
         frozen=false;
     }
     IEnumerator Custody(){
-        // The first shot is the same desk at which the doctor signed in.
+        // Return to the terminal that printed the last patient record.
         yield return Place("Repository",true);
         Spawn(v(.75f,0,7.8f),194,5);Free(false);yield return Reveal();
         yield return Go("history","用档案台的内线接通隔离层","呼叫 017 号病房",.56f,2.62f);
         Sfx("switch");
         if(log.kept){
-            Sfx("lid",.46f);yield return Say(216,217);
-            Note("口袋里的录音机响了。我听完了第二段。");
+            Sfx("lid",.46f);yield return Say(203);
+            Note("我又听见她说，病房里晚上有点冷。");
             yield return Sec(.68f);
         }
         yield return Say(820);
+        yield return Fade(1,.68f);
+        // The internal line picks up the camera on the outside of the window.
+        yield return Place("Ward",true,false,6);Patient(17,"numb");
+        Frame(WindowEye(17,39),she.Face.position-Up*.105f,39);
+        PatchCall(17);titleText="";letters=1;
+        yield return Fade(0,.74f);yield return Shot("08_Line");yield return Sec(1.1f);
         yield return Fade(1,.83f);yield return BlackCall();
-        Soundscape(true);Sfx("deny",.95f);
+        yield return Place("Repository",true);Sfx("deny",.95f);
         yield return Say(821);Sfx("lock",.88f);
         yield return Detain();
-        // Return to the applicator at bed 003, now seen from the chair.
-        yield return Place("Ward",false,false,8);
-        W.Item("recorder").gameObject.SetActive(false);W.Item("pad").gameObject.SetActive(false);
-        V unit=W.P("unit3");
-        V view=unit+v(1.68f,-.10f,.29f);
-        Frame(view,unit+Up*.14f,56);
-        yield return Reveal(false);
-        Sfx("switch");yield return Say(822);
-        yield return Shot("08_Chair");
-        yield return Dolly(view-Up*.055f,unit,46,.66f);
-        Sfx("lock",.79f);yield return Say(823);
-        yield return Sec(.68f);
-        // 003's request was refused too. No consent prompt for the fourth case.
-        yield return Clinic("cure712");LogCheck("FORCED 0712");
-        yield return Fade(1,.7f);
-        yield return Sec(1.21f);
-        Frame(view,unit,54);
-        yield return Fade(0,.9f);
-        yield return Say(824);
-        yield return ReportPrompt("照原话复述");
-        yield return Say(825);yield return Sec(1.45f);
-        yield return Say(826);yield return Sec(1.2f);yield return Say(827);
-        Sfx("ding",.83f);BeginReview("cleared");reviewStep=6;
-        yield return Say(828);yield return Shot("08_Negative");yield return Sec(1.86f);
-        LogCheck("WRIST NEGATIVE");CloseReview();
-        // The shift starts again. Wait for a familiar reply which never comes.
-        yield return Fade(1,.82f);
-        Frame(v(-3.03f,1.41f,-1.24f),v(-4.57f,1.29f,-.79f),48);
-        yield return Fade(0,1.7f);yield return Shot("08_Return");
-        Sfx("knock",.52f);yield return Sec(.47f);Sfx("knock",.52f);yield return Sec(3.5f);
-        yield return ReportPrompt("接通下一位患者");
-        Sfx("switch",.44f);yield return Say(829);
-        yield return Fade(1,.42f);CutAudio();
-        LogCheck("ROUTE CURED");yield return Sec(4);
-    }
-    IEnumerator ReportPrompt(string text){
-        prompt="E     "+text;blockInput=true;
-        float t=0;
-        do{yield return null;if(!paused)t+=Time.deltaTime;}while(paused||t<.35f||!(autoTest?t>.86f:press));
-        prompt="";blockInput=true;
+        yield return Bedside();
     }
     IEnumerator Detain(){
         var unit=Transit.Robot(room.transform);

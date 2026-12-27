@@ -8,7 +8,7 @@ using Q=UnityEngine.Quaternion;
 public partial class RainGame {
     // The three stations follow the positions of the supply carts in Transit.
     // The ceiling light beyond the last cart is a turn into a blind freight door.
-    enum Flight { None, Relay, Through, Screen, Sprint, Lost }
+    enum Flight { None, WardRun, Relay, Through, Screen, Sprint, Lost }
     Flight flight;
     sealed class Sentinel {
         public Transform feet;
@@ -47,7 +47,7 @@ public partial class RainGame {
         lr.enabled=false;return lr;
     }
     Sentinel BuildUnit(float x,float z,bool scanner){
-        var a=new Sentinel{x=x,z=z,feet=Transit.Robot(room.transit.transform)};
+        var a=new Sentinel{x=x,z=z,feet=Transit.Robot(inWard?room.transform:room.transit.transform)};
         a.feet.SetPositionAndRotation(v(x,0,z),Q.Euler(0,scanner?180:0,0));
         var l=a.lamp=Node<Light>("收容组探照灯",a.feet);
         l.type=LightType.Spot;l.shadows=scanner?LightShadows.Hard:LightShadows.None;
@@ -59,7 +59,7 @@ public partial class RainGame {
         var servo=a.servo=Node<AudioSource>("静压驱动",a.feet);
         servo.clip=sounds["hum"];servo.loop=true;
         servo.spatialBlend=.88f;servo.rolloffMode=AudioRolloffMode.Linear;
-        servo.maxDistance=9;servo.minDistance=.9f;servo.dopplerLevel=.24f;
+        servo.maxDistance=inWard?23:9;servo.minDistance=.9f;servo.dopplerLevel=.24f;
         servo.volume=scanner?.14f:.33f;servo.pitch=scanner?.8f:.67f;
         servo.Play();
         if(scanner){
@@ -130,7 +130,7 @@ public partial class RainGame {
         bool screen=flight==Flight.Screen;
         if(flight==Flight.Lost){
             Box(new Rect(576,337,448,78),"18090A",.93f);
-            Txt(new Rect(576,337,448,78),"0712　已被定位",29,Red,Mid,true);
+            Txt(new Rect(576,337,448,78),inWard?"0712　已被收容":"0712　已被定位",29,Red,Mid,true);
             return;
         }
         bool urgent=screen?detecting&&!concealed&&inLane:gap<4;
@@ -157,7 +157,7 @@ public partial class RainGame {
         if(!autoTest)return;
         V delta=next-body.position;delta.y=0;
         if(delta.magnitude<tolerance){testVelocity=V.zero;return;}
-        testVelocity=V.ClampMagnitude(delta/.31f,3.84f);
+        testVelocity=V.ClampMagnitude(delta/.31f,SprintSpeed);
         AimAt(lens.position+delta.normalized*4);
     }
     void FlightTarget(string id,string objective,string action,float hold){
@@ -202,11 +202,142 @@ public partial class RainGame {
             var pos=V.MoveTowards(here,aim,Time.deltaTime*speed*Clamp01((time-delay)*1.6f));
             drone.feet.SetPositionAndRotation(pos,Q.LookRotation(to));
         }
-        var near=1-InverseLerp(.82f,8,gap);
+        ChaseFeedback(drone);
+    }
+    void ChaseFeedback(Sentinel drone){
+        var near=1-InverseLerp(.82f,inWard?15:8,gap);
         distress=.39f+near*.55f;alarmHeat=near*near*.58f;
         drone.servo.pitch=.84f+near*.38f;
         drone.servo.volume=.34f+near*.28f;
         drone.lamp.intensity=6+8*near;
+    }
+
+    IEnumerator WardOrder(){
+        yield return Say(809);
+        yield return Say(732,733);
+    }
+
+    // The dock opens behind the two wrist readers. Turn between them before
+    // entering the aisle so the unit cannot cut through the checkout machine.
+    bool HuntInWard(V dock,ref int leg,float travel){
+        V here=lead.feet.position,player=body.position;player.y=0;
+        while(travel>0){
+            float step=Min(travel,.18f);travel-=step;
+            V aim=player;
+            if(leg==0)aim=v(0,0,dock.z);
+            else if(leg==1)aim=v(0,0,.86f);
+            // If the doctor doubles back into the lobby, use the same gap
+            // on the way out and flank the reader from behind.
+            else if(player.z<.32f&&Abs(player.x)>1.7f&&Abs(here.x)<1.95f){
+                aim=here.z>dock.z+.05f?v(0,0,dock.z):v(Sign(player.x)*2.2f,0,dock.z);
+            }
+            else if(Abs(player.z-here.z)>2)aim.x=Clamp(aim.x,-.55f,.55f);
+            V next=V.MoveTowards(here,aim,step);
+            if(leg<2&&next==aim)leg++;
+            if(next!=here){
+                V face=V.Slerp((next-here).normalized,(player-here).normalized,
+                    InverseLerp(2.4f,1.12f,Dist(here,player)));
+                lead.feet.SetPositionAndRotation(next,Q.LookRotation(face));
+                here=next;
+            }
+            if(Dist(here,player)<1.08f)break;
+        }
+        gap=Dist(here,player);ChaseFeedback(lead);
+        return gap<1.08f;
+    }
+
+    IEnumerator WardEscape(){
+        V dock=W.P("dock"),lift=W.P("lift");
+        chasing=true;
+        lead=BuildUnit(dock.x,dock.z,false);
+        lead.feet.rotation=Q.LookRotation(V.left);
+        LogCheck("WARD UNIT");
+        var order=StartCoroutine(WardOrder());
+        V start=dock+V.left*1.25f;
+        yield return Slide(lead.feet,dock,start,.78f);
+        yield return Shot("06_Positive");
+        CloseReview();
+        V reveal=lead.Eye-Up*.26f;
+        if(reduced)Frame(lens.position,reveal,54);
+        else yield return Dolly(lens.position,reveal,54,.32f);
+        yield return Shot("06_Lockdown");yield return Sec(.44f);
+        V ahead=v(0,lens.position.y-1.6f,lift.z);
+        if(reduced)Frame(lens.position,ahead,zoom);
+        else yield return Dolly(lens.position,ahead,zoom,.48f);
+        AimAt(ahead);
+        int failures=0;
+        for(;;){
+            if(failures>0){
+                Spawn(v(0,0,1.56f),0);Free(false);
+                lead.feet.SetPositionAndRotation(start,Q.LookRotation(V.left));
+                yield return Fade(0,.42f);
+            }
+            flight=Flight.WardRun;gap=Dist(body.position,start);
+            FlightTarget("lift","按住 Shift，沿青色箭头冲到走廊尽头的货梯","扳下货梯开关",.48f);
+            Free(true);
+            int leg=0;
+            float time=0,speed=Max(3.5f,(assist?5.78f:6.04f)-failures*.4f);
+            bool halfway=false,approaching=false;
+            while(used!="lift"){
+                yield return null;if(paused)continue;
+                time+=Time.deltaTime;
+                float travel=Time.deltaTime*speed*Clamp01((time-.65f)*1.7f);
+                if(HuntInWard(dock,ref leg,travel))break;
+                if(!approaching&&body.position.z>lift.z-10){
+                    approaching=true;task="按住 E，扳下货梯左侧的开关";
+                    if(autoTest)StartCoroutine(Shot("06_Approach"));
+                }
+                if(autoTest&&!halfway&&body.position.z>26){
+                    halfway=true;StartCoroutine(Shot("06_Sprint"));
+                }
+                if(autoTest&&alternate&&failures==0){
+                    testVelocity=V.zero;AimAt(lead.Eye);
+                }else if(autoTest&&body.position.z<lift.z-6)FleeTo(v(0,0,lift.z-4));
+                else{
+                    OperateSwitch(v(lift.x+.24f,0,lift.z-1.65f));
+                    W.PullLift(used=="lift"?1:fill);
+                }
+            }
+            if(used=="lift")break;
+            failures++;
+            Free(false);testVelocity=V.zero;W.PullLift(0);
+            if(!reduced)Frame(lens.position,lead.Eye,zoom);
+            yield return Shot("06_Caught");
+            yield return Recapture("WARD","按住 Shift 沿青色箭头跑，开关在货梯左侧。");
+        }
+        LogCheck("USE lift");Free(false);testVelocity=V.zero;
+        lead.servo.Stop();lead.lamp.enabled=false;
+        flight=Flight.None;chasing=false;alarmHeat=0;
+        Sfx("lock");StopPressure();
+        yield return Shot("06_Lift");
+        V threshold=v(0,eyes,Ward.EndZ-2.4f);
+        V sign=v(0,1.65f,Ward.EndZ+2.52f);
+        Sfx("slide");
+        if(!reduced)StartCoroutine(Dolly(threshold,sign,zoom,.48f));
+        else Frame(threshold,sign,zoom);
+        for(float t=0;t<.64f;t+=Time.deltaTime){
+            W.OpenLift(SmoothStep(0,1,t/.64f));yield return null;
+        }
+        W.OpenLift(1);Physics.SyncTransforms();
+        yield return Shot("06_LiftOpen");
+        // After the switch takes, step across the open threshold with the
+        // real controller. Keep the reduced-motion camera on two still views.
+        motor.Move(v(-body.position.x,0,threshold.z-body.position.z));
+        for(float t=0;t<.74f;){
+            yield return null;if(paused)continue;
+            t+=Time.deltaTime;
+            float z=SmoothStep(threshold.z,Ward.EndZ+1.24f,t/.74f);
+            motor.Move(v(0,-2*Time.deltaTime,z-body.position.z));
+            if(!reduced)Frame(body.position+Up*eyes,sign,zoom);
+        }
+        Frame(body.position+Up*eyes,sign,zoom);
+        LogCheck("WARD ABOARD");
+        Sfx("slide",.66f);
+        for(float t=0;t<.36f;t+=Time.deltaTime){
+            W.OpenLift(SmoothStep(1,0,t/.36f));yield return null;
+        }
+        W.OpenLift(0);Sfx("lock",.67f);
+        yield return order;
     }
 
     IEnumerator CrossBulkhead(){
@@ -327,7 +458,7 @@ public partial class RainGame {
                 AutoCross(ref stop,ref waited);
             }
             if(lockOn<1)break;
-            scanRetries++;yield return Recapture("SCREEN","红光亮时不能只停步。让灭菌车挡住镜头。");
+            scanRetries++;yield return Recapture("SCREEN","红光扫来时，躲到灭菌车后挡住镜头。");
         }
         foreach(var unit in watchers){
             unit.ray.enabled=false;

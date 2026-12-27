@@ -4,6 +4,7 @@ Shader "Incubation/Rain slate"
     {
         _View("View", 2D)="black"{}
         _Indoors("Polished indoor floor",Float)=0
+        _WardFinish("Ward vinyl (linear RGB, enabled)",Vector)=(0,0,0,0)
     }
     SubShader
     {
@@ -20,6 +21,7 @@ Shader "Incubation/Rain slate"
                 float4x4 _MirrorVP;
                 float _RainClock;
                 float _Indoors;
+                float4 _WardFinish;
             CBUFFER_END
             struct Surface { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; float4 mirror : TEXCOORD1; };
             Surface Vertex(float3 pos:POSITION)
@@ -111,6 +113,17 @@ Shader "Incubation/Rain slate"
                 wet=lerp(wet,.18+.35*grazing,_Indoors);
                 float3 baseColour=float3(.068,.125,.181)*(.49+.23*seed(floor(cell)).x+.29*rainfall+.17*grit);
                 float3 c=lerp(baseColour,r,wet)+float3(.008,.017,.029);
+                // Satin sheet flooring in the ward. Keep the curved outdoor
+                // path, the transport level and the archive on their own finish.
+                if(_WardFinish.w>.5)
+                {
+                    float edge=smoothstep(1.5,2.28,abs(p.x))*(1-smoothstep(2.4,3.6,abs(p.x)));
+                    float mottling=.94+.055*grit+.05*noise2(p*4);
+                    float3 vinyl=_WardFinish.rgb*mottling*(1-.27*edge);
+                    float3 reflection=r/(1+.65*r);
+                    c=lerp(vinyl,reflection,.075+.16*grazing);
+                    seam*=.105;
+                }
                 if(_Indoors<.5)
                 {
                     c*=.58+.14*grit+.14*puddle;
