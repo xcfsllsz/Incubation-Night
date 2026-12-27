@@ -7,7 +7,7 @@ public partial class RainGame {
     IEnumerator Standards(){
         if(!resumeArchive){
             yield return Pursuit();
-            if(!autoTest){
+            if(SaveStory){
                 PlayerPrefs.SetString("custody4.inStacks",JsonUtility.ToJson(log));
                 PlayerPrefs.SetInt("custody4.escapeDone",1);PlayerPrefs.Save();
             }
@@ -88,6 +88,7 @@ public partial class RainGame {
         Note("她在门口等了十一分钟。我替她签了退。");
     }
     const string DrawingNote="十七天前，她从床底翻出一张我小时候画的画。那天她的腕带亮了红灯。";
+    const string KnockNote="敲两下，回来一声。每次打雷，她都坐在门外的走廊上。";
     IEnumerator Match(){
         yield return Corridor(v(.17f,0,Ward.Offset(3)+1.2f),10,9,"numb");
         yield return Go("locker","走廊左侧的回收柜响了","核对待销毁物品",.55f,2.52f);
@@ -200,7 +201,7 @@ public partial class RainGame {
         Frame(v(1.22f,1.11f,2.94f),v(-.93f,1.04f,.41f),48);
         letters=1;yield return Fade(0,.94f);yield return Reflect(610,618);
         yield return Fade(1,.88f);Sfx("paper");letters=0;she.gameObject.SetActive(false);
-        Note("敲两下，回来一声。每次打雷，她都坐在门外的走廊上。");
+        Note(KnockNote);
     }
     IEnumerator Intervene(){
         yield return Corridor(v(-.21f,0,Ward.Offset(0)+3.47f),10,17,"grief");

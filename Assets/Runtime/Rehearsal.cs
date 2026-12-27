@@ -17,7 +17,7 @@ public partial class RainGame
     double lastCheckpoint, lastTravel, rehearsalStart, retryAfter;
     string previousCheck, proofFolder, proofLog;
     RenderTexture shotTarget;
-    bool gateApproachShot, gateReaderShot;
+    bool gateApproachShot, gateReaderShot, checkChapters, checkedRestart;
     static double WallTime => Time.realtimeSinceStartupAsDouble;
 
     // Read by Move on the following frame. Clamp using that frame's delta to
@@ -44,6 +44,7 @@ public partial class RainGame
         if (autoTest) UnityEditor.SessionState.EraseBool("IncubationRehearsal");
 #endif
         if (!autoTest) return;
+        checkChapters = Array.Exists(Environment.GetCommandLineArgs(),x=>x=="-chaptercheck");
         soundCheck = Array.Exists(Environment.GetCommandLineArgs(),x=>x=="-soundcheck");
         alternate = Array.Exists(Environment.GetCommandLineArgs(),x=>x=="-alternate");
         proofFolder = Path.Combine(Directory.GetCurrentDirectory(), "Proof");
@@ -91,6 +92,33 @@ public partial class RainGame
         Application.Quit(code);
 #endif
     }
+    // A clean profile must be able to enter every scene, including chapter 7
+    // on either side of the chase, and reach the ending from a direct jump.
+    IEnumerator CheckChapterEntry(int n, bool archive)
+    {
+        do { yield return null; } while (loading || !room || dark > .01f || shotTarget);
+        string scene = n switch {1=>"Causeway",5=>"Residence",7 when !archive=>"Transit",
+                                 7 or 8=>"Repository",_=>"Ward"};
+        if (chapter!=n || room.gameObject.scene.name!=scene || !chapterPlay || !motor.enabled ||
+            log.treated!=PriorTreatments(n) || log.admitted!=(n==8) || string.IsNullOrEmpty(chapterSnapshot)) {
+            TraceRehearsal("BREACH chapter entry " + n + " " + TestContext());
+            FinishTest(3);yield break;
+        }
+        LogCheck($"VISIT {n} {scene} treated={log.treated} copies={log.copies.Count}");
+        if (n==8) yield break;
+        overlay="pause";SyncPause();
+        if (n==5 && !checkedRestart) {
+            yield return Shot("05_Pause");
+            checkedRestart=true;
+            log.treated=7;
+            RestartChapter();yield break;
+        }
+        overlay="chapters";
+        if (n==5) yield return Shot("05_Chapters");
+        if (n==7 && !archive) SelectChapter(7,true);
+        else SelectChapter(n+1);
+    }
+
     IEnumerator InspectPages()
     {
         yield return Place("Ward",true);MenuShot();dark=0;

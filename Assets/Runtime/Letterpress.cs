@@ -152,6 +152,27 @@ public partial class RainGame {
         if(titleText!="")Txt(new Rect(100,375,1400,150),titleText,44,Milk,Mid,true);
     }
     string activeSetting;
+    void ChapterMenu(){
+        Txt(new Rect(194,211,1212,47),"任选一章开始，之后按顺序游玩。不会改动「继续」的存档。",23,Dust);
+        for(int i=1;i<names.Length;i++){
+            int index=i-1;
+            var r=new Rect(194+index%2*620,286+index/2*99,592,82);
+            bool hover=r.Contains(pointer);
+            bool current=paused && i==chapter;
+            Box(r,hover?Milk:"193843",.96f);
+            Box(new Rect(r.x,r.y,4,r.height),current||hover?Rust:Mint);
+            Txt(new Rect(r.x+28,r.y,108,r.height),Chapter(i),21,hover?Blue:current?Rust:Mint);
+            Txt(new Rect(r.x+142,r.y,325,r.height),names[i],28,hover?Blue:Milk,Left,true);
+            Txt(new Rect(r.x+466,r.y,95,r.height),current?"当前":"›",current?19:29,hover?Blue:current?Rust:Dust,Right);
+            if(hover&&click || KeyDown((Key)((int)Key.Digit1+index))){
+                SelectChapter(i);
+                return;
+            }
+        }
+        Line(194,697,1212);
+        if(Tap(new Rect(194,735,406,60),"第七章   ·   直接进入档案库"))SelectChapter(7,true);
+        Txt(new Rect(632,735,480,60),"数字键 1–8 也可快速选章",20,Dust);
+    }
     void Shell(){
         var id=paused?overlay:popup;
         if(activeSetting!=null&&(id!="settings"||mouse==null||!mouse.leftButton.isPressed)){
@@ -175,7 +196,7 @@ public partial class RainGame {
             bool enter=dark<.75f&&KeyDown(Key.Enter);
             if(saved>0&&(Option("继续  ·  "+Chapter(saved))||enter))Begin(saved,true);
             else if(Option("开始游戏")||enter){if(saved>0)popup="restart";else Begin(1);}
-            else if(unlocked>0&&Option("重访章节"))popup="revisit";
+            else if(Option("章节选择"))popup="chapters";
             else if(Option("设置"))popup="settings";
             else if(Option("制作名单"))popup="credit";
             else if(Option("退出"))Quit();
@@ -183,25 +204,26 @@ public partial class RainGame {
             return;
         }
         Fill("07161D",id=="credit"&&end?1:.91f);
-        string header=id switch{"revisit"=>"重访章节","settings"=>"设置","notes"=>"值班记录","credit"=>"潜 伏 期","restart"=>"重新开始",_=>"暂停"};
+        string header=id switch{"chapters"=>"章节选择","settings"=>"设置","notes"=>"值班记录","credit"=>"潜 伏 期","restart"=>"重新开始",_=>"暂停"};
         Txt(new Rect(192,96,1216,83),header,53,Milk,Left,true);Line(194,193,1212,Rust);
         if(id=="pause"){
             Txt(new Rect(200,224,800,57),Chapter(chapter)+"   /   "+names[chapter],25,Rust);
             if(Tap(new Rect(200,310,420,62),"回到现场")){overlay="";SyncPause();}
             else if(Tap(new Rect(200,391,420,62),"设置"))overlay="settings";
-            else if(Tap(new Rect(200,472,420,62),"本章重来"))Begin(chapter);
-            else if(Tap(new Rect(200,553,420,62),"回到标题"))Begin(0);
-            else if(Tap(new Rect(200,634,420,62),"退出游戏"))Quit();
+            else if(Tap(new Rect(200,472,420,62),"本章重来"))RestartChapter();
+            else if(Tap(new Rect(200,553,420,62),"章节选择"))overlay="chapters";
+            else if(Tap(new Rect(200,634,420,62),"回到标题"))Begin(0);
+            else if(Tap(new Rect(200,715,420,62),"退出游戏"))Quit();
             string skip="略过当前对白";
-            Txt(new Rect(750,290,661,407),"W A S D     移动       Shift     跑步       C     蹲下\n\n鼠标     环顾      右键     近看      E / 左键     操作\n\n空格     "+skip+"       Tab     记录\n\n章节开始时自动存档。",23,Dust);
+            string progress=chapterPlay?"自由选章中，不会改动「继续」的存档。":"章节开始时自动存档。";
+            Txt(new Rect(750,290,661,407),"W A S D     移动       Shift     跑步       C     蹲下\n\n鼠标     环顾      右键     近看      E / 左键     操作\n\n空格     "+skip+"       Tab     记录\n\n"+progress,23,Dust);
             return;
         }
         if(id=="restart"){
-            Txt(new Rect(199,292,1180,84),"从接到调令时重新开始，将更新续玩位置。已解锁的章节仍可重访。",27,Milk,Left,true);
+            Txt(new Rect(199,292,1180,84),"从头开始会更新续玩位置。想保留原进度，请返回并选择「章节选择」。",27,Milk,Left,true);
             if(Tap(new Rect(200,455,412,73),"从头开始")) Begin(1);
-        }else if(id=="revisit"){
-            Txt(new Rect(205,693,870,65),"选定后，续玩位置会移至该章。",21,Dust);
-            for(int i=1;i<=unlocked;i++)if(Tap(new Rect(195+(i-1)%2*620,244+(i-1)/2*101,590,82),Chapter(i)+"    /    "+names[i]))Begin(i);
+        }else if(id=="chapters"){
+            ChapterMenu();
         }else if(id=="settings"){
             void Scale(string label,float y,ref float value,float low,float high,float step,string key){
                 const float start=878, width=418;
@@ -249,7 +271,7 @@ public partial class RainGame {
             Txt(new Rect(204,735,820,60),"许可与来源见随附的 Notices 文件夹。",20,Dust);
         }
         if(Tap(new Rect(1165,735,232,60),end?"回到标题":"返回")||(!paused&&KeyDown(Key.Escape))){
-            if(end)Begin(0);else if(paused){overlay=id=="settings"?"pause":"";SyncPause();}else popup="menu";
+            if(end)Begin(0);else if(paused){overlay=id=="settings"||id=="chapters"?"pause":"";SyncPause();}else popup="menu";
         }
     }
     void Quit(){Application.Quit();

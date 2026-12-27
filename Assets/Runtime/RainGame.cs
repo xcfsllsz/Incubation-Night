@@ -42,7 +42,6 @@ public partial class RainGame:MonoBehaviour {
     float yaw,pitch,bob,dark,letters,zoom=62,asideTime,lookX,lookY,fill,timeLeft,cutTime,chapterCard,elapsed;
     int chapter,errors;
     int saved=>autoTest?0:Clamp(PlayerPrefs.GetInt("custody4.part"),0,8);
-    int unlocked=>autoTest?0:Clamp(PlayerPrefs.GetInt("custody4.unlocked"),0,8);
     float sensitivity,master,captionScale;
     bool assist,reduced;
     [Serializable] public class Journal { public List<string> lines=new(); public List<string> copies=new();public bool kept,admitted; public int treated; }
@@ -90,16 +89,18 @@ public partial class RainGame:MonoBehaviour {
         Cursor.visible=visible;
     }
     bool resumeArchive;
-    void Begin(int from,bool continuing=false){
-        resumeArchive=continuing&&from==7&&PlayerPrefs.GetInt("custody4.escapeDone",0)==1;
+    void Begin(int from,bool continuing=false,Journal visit=null,bool archive=false){
+        chapterPlay=visit!=null;
+        chapterSnapshot=null;
+        resumeArchive=from==7&&(chapterPlay?archive:continuing&&PlayerPrefs.GetInt("custody4.escapeDone",0)==1);
         intercomBed=0;StopAllCoroutines();Time.timeScale=autoTest&&!soundCheck?5:1;AudioListener.pause=false;CutAudio();
         overlay=popup=panel=task=subtitle=speaker=prompt=aside=msg=mark=titleText="";
         end=ran=frozen=lastAnswer=freeLook=roaming=walkingThought=framedThought=readingSignOut=false;releaseView=0;
         dark=1;letters=fill=timeLeft=chapterCard=0;targets.Clear();chosen=null;
-        titleText="";StopPressure();film=fromBed=chasing=false; ResetWork();chapter=from;log=new Journal();
-        if(from>1&&!autoTest) log=JsonUtility.FromJson<Journal>(PlayerPrefs.GetString(resumeArchive?"custody4.inStacks":"custody4.log"+from,"{}"))??new Journal();
+        titleText="";StopPressure();film=fromBed=chasing=false; ResetWork();chapter=from;
+        log=visit??ReadChapter(from,resumeArchive)??new Journal();
         // A missing or incomplete chapter snapshot must never bypass a patient.
-        int required=from>=7?7:from>=4?3:from>=3?1:0;
+        int required=PriorTreatments(from);
         if((log.treated&required)!=required||(from==8&&!log.admitted)){from=chapter=1;resumeArchive=false;log=new Journal();}
         log.lines??=new List<string>();log.copies??=new List<string>();
         // Old chapter saves keep the notebook text, unlike the live document copies.
@@ -163,6 +164,10 @@ public partial class RainGame:MonoBehaviour {
             if(autoTest){
                 yield return Shot("00_Title");
                 if(OpeningCheck){yield return TestDone();yield break;}
+                if(checkChapters){
+                    popup="chapters";yield return Shot("00_Chapters");
+                    SelectChapter(1);yield break;
+                }
                 popup="settings";yield return Shot("00_Settings");
                 popup="";Begin(1);
             }
@@ -170,16 +175,23 @@ public partial class RainGame:MonoBehaviour {
         }
         for(chapter=from;chapter<=8;chapter++){
             LogCheck("CHAPTER "+chapter);
-            if(!autoTest){PlayerPrefs.SetInt("custody4.part",chapter);PlayerPrefs.SetInt("custody4.unlocked",Max(unlocked,chapter));
+            if(chapterPlay){
+                chapterSnapshot=JsonUtility.ToJson(log);
+                chapterStartsInArchive=resumeArchive;
+                if(checkChapters)StartCoroutine(CheckChapterEntry(chapter,chapterStartsInArchive));
+            }
+            if(SaveStory){
+                PlayerPrefs.SetInt("custody4.part",chapter);
                 if(!resumeArchive){
                     PlayerPrefs.SetInt("custody4.escapeDone",0);
                     PlayerPrefs.SetString("custody4.log"+chapter,JsonUtility.ToJson(log));
                 }
-                PlayerPrefs.Save();}
+                PlayerPrefs.Save();
+            }
             yield return chapter switch {1=>Dispatch(),2=>Consult003(from==2),3=>ConsultTeacher(),4=>Match(),5=>ReturnHome(),6=>Intervene(),7=>Standards(),_=>Custody()};
             if(chapter>1&&chapter<8) {yield return Fade(1,1.1f);yield return Sec(.45f);}
         }
-        chapter=8;end=true;ran=true;LogCheck("ENDING");if(!autoTest){PlayerPrefs.SetInt("custody4.finished",1);PlayerPrefs.Save();}
+        chapter=8;end=true;ran=true;LogCheck("ENDING");if(SaveStory){PlayerPrefs.SetInt("custody4.finished",1);PlayerPrefs.Save();}
         if(autoTest) yield return TestDone();else {yield return Sec(5);popup="credit";}
     }
     IEnumerator Place(string where="Residence",bool late=false,bool silent=false,int renderChapter=-1){
@@ -258,7 +270,8 @@ public partial class RainGame:MonoBehaviour {
         if(paused&&!Application.isFocused&&!autoTest)return;
         if(!click&&!KeyHeld(Key.E)&&(mouse==null||!mouse.leftButton.isPressed))blockInput=false;
         if(!loading&&!end&&popup==""&&(KeyDown(Key.Escape)||KeyDown(Key.Tab))){
-            overlay=paused?"":KeyDown(Key.Tab)?"notes":"pause";if(overlay=="notes")BindNotes();SyncPause();
+            overlay=overlay=="chapters"&&KeyDown(Key.Escape)?"pause":paused?"":KeyDown(Key.Tab)?"notes":"pause";
+            if(overlay=="notes")BindNotes();SyncPause();
         }
         bool ui=paused||popup!=""||panel!="";
         SetCursor(ui);
